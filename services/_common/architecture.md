@@ -10,7 +10,7 @@
 | UI | SwiftUI, Observation(`@Observable`) |
 | 저장 | SwiftData, UserDefaults |
 | 외부 연동 | UserNotifications(로컬 알림), FGNetwork 패키지의 URLSession(도서 검색 출처는 `services/book-search/sources.md`), Firebase Analytics, AppTrackingTransparency |
-| 테스트·품질 | Swift Testing, SwiftLint(`scripts/verify.sh`·CI·pre-push) |
+| 테스트·품질 | Swift Testing, SwiftLint(`scripts/verify.sh`·CI) |
 
 ```text
 ┌─ Presentation (MVVM) ────────────────────────────────────────┐

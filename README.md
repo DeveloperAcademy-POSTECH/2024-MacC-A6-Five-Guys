@@ -27,7 +27,7 @@ Feature 단위 **MVVM + Clean Architecture**입니다. 의존은 Domain 쪽으�
 | UI | SwiftUI, Observation |
 | 저장 | SwiftData, UserDefaults |
 | 외부 연동 | UserNotifications, FGNetwork(로컬 Swift Package), Firebase Analytics |
-| 품질 | Swift Testing, SwiftLint(커스텀 규칙으로 레이어 경계 검사), pre-push·CI |
+| 품질 | Swift Testing, SwiftLint(커스텀 규칙으로 레이어 경계 검사), CI |
 
 레이어별 역할과 규칙은 [services/_common/architecture.md](services/_common/architecture.md)에 있습니다.
 
