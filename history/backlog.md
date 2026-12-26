@@ -2,7 +2,7 @@
 
 문서(SoT)와 다른 코드 중 아직 착수하지 않은 것. 해결 방법은 착수할 때 정한다.
 
-- 문서와 다른 코드를 발견하면 한 줄 추가한다.
+- 문서와 다른 코드를 발견하면 한 줄 추가한다. 이미 GitHub 이슈가 있는 버그는 이슈로만 관리하므로, 버그를 고치기 전에는 열린 이슈도 확인한다.
 - 착수하면 GitHub 이슈를 만들고 이슈 열에 번호를 적는다.
 - 고치면 줄을 지운다.
 
@@ -10,7 +10,7 @@
 
 | 위반 | 어긋난 규칙 (문서:절) | 위치 | 이슈 |
 |---|---|---|---|
-| Presentation의 `NavigationCoordinator`가 `AppDependencies`를 보유하고 화면과 ViewModel을 만든다 | architecture Dependency Direction: 다이어그램에 없는 방향의 참조는 허용하지 않는다<br>architecture Presentation: `NavigationCoordinator`는 화면 이동 상태만 관리하고 의존성을 갖지 않는다 | `Presentation/ViewModel/NavigationCoordinator.swift:174,189,354`, `App/NavigationRootView.swift:16,23,25` | |
+| Presentation의 `NavigationCoordinator`가 `AppDependencies`를 보유하고 화면과 ViewModel을 만든다. architecture의 `ScreenFactory`는 아직 없다 | architecture Dependency Direction: 다이어그램에 없는 방향의 참조는 허용하지 않는다<br>architecture Presentation: `NavigationCoordinator`는 화면 이동 상태만 관리하고 의존성을 갖지 않는다 | `Presentation/ViewModel/NavigationCoordinator.swift:174,189,354`, `App/NavigationRootView.swift:16,23,25` | |
 | `Presentation/Preview/PreviewSupport.swift`가 App의 `AppDependencies`를 만든다 | architecture Dependency Direction: 다이어그램에 없는 방향의 참조는 허용하지 않는다 | `Presentation/Preview/PreviewSupport.swift:14-28` | |
 | View가 Platform의 `Tracking`을 직접 호출한다 | architecture Dependency Direction: layer를 넘어 기능(UseCase, Repository, Service)에 의존할 때는 Domain의 protocol을 거친다 | `MainHomeView.swift:341,343`, `MultiBookProgressView.swift:55`, `DailyProgressView.swift:114`, `BookSearchView.swift:66`, `BookPageSettingView.swift:136`, `ReadingDateSettingView.swift:62`, `FinishGoalView.swift:160` (모두 `Presentation/View/` 아래) | |
 | Domain이 Data의 저장 모델을 만든다 | architecture Dependency Direction: Data·Platform의 외부 표현 타입(저장 모델, API DTO)은 그 layer 밖으로 노출하지 않는다 | `Domain/Entity/Extension/FGUserBook+toUserBookV2.swift:9-64` | |
