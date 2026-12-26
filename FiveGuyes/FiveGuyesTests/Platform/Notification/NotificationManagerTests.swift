@@ -112,6 +112,20 @@ struct NotificationManagerTests {
         #expect(notificationCenter.addedIdentifiers.isEmpty)
     }
 
+    @Test("자정 미완료 알림(D8)은 다음 독서일 다음 날 00:00에 발송된다")
+    func setupNotifications_d8_nightFiresAtMidnightAfterReadingDay() async throws {
+        let notificationCenter = UserNotificationCenterStub()
+        // nextTriggerDate()는 지난 시각이면 nil이므로 먼 미래 날짜를 쓴다. 다음 독서일은 12월 31일이다.
+        let today = makeDate("2099-12-30")
+        let manager = makeManager(notificationCenter: notificationCenter, today: today)
+
+        await manager.setupNotifications(notificationType: .night(readingBook: makeReadingBook(today: today)))
+
+        let request = try #require(notificationCenter.addedRequests.first)
+        let trigger = try #require(request.trigger as? UNCalendarNotificationTrigger)
+        #expect(trigger.nextTriggerDate() == makeDate("2100-01-01"))
+    }
+
     @Test(
         "authorizationStatus(C6)는 iOS 권한 상태를 앱의 3가지 상태로 바꾼다",
         arguments: [
@@ -159,10 +173,13 @@ struct NotificationManagerTests {
         #expect(notificationCenter.requestAuthorizationCallCount == 0)
     }
 
-    private func makeManager(notificationCenter: UserNotificationCenterStub) -> NotificationManager {
+    private func makeManager(
+        notificationCenter: UserNotificationCenterStub,
+        today: Date? = nil
+    ) -> NotificationManager {
         NotificationManager(
             notificationCenter: notificationCenter,
-            todayProvider: FixedReadingDateProvider(todayValue: makeDate("2025-01-01")),
+            todayProvider: FixedReadingDateProvider(todayValue: today ?? makeDate("2025-01-01")),
             settingsStore: NotificationSettingsStoreStub(disabled: false, reminderHour: 8, reminderMinute: 0)
         )
     }
@@ -223,7 +240,8 @@ private final class UserNotificationCenterStub: UserNotificationCentering {
     var requestAuthorizationGate: AsyncGate?
 
     var requestAuthorizationCallCount = 0
-    var addedIdentifiers: [String] = []
+    var addedRequests: [UNNotificationRequest] = []
+    var addedIdentifiers: [String] { addedRequests.map(\.identifier) }
     var removedIdentifiers: [String] = []
     var removeAllPendingNotificationRequestsCallCount = 0
 
@@ -240,7 +258,7 @@ private final class UserNotificationCenterStub: UserNotificationCentering {
     }
 
     func add(_ request: UNNotificationRequest) async throws {
-        addedIdentifiers.append(request.identifier)
+        addedRequests.append(request)
     }
 
     func removePendingNotificationRequests(withIdentifiers identifiers: [String]) {
