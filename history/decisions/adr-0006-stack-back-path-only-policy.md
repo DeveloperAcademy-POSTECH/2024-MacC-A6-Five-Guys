@@ -1,6 +1,6 @@
 # ADR-0006: Stack Back Path-Only Policy
 
-- Status: Accepted
+- Status: Accepted (back hook 규칙과 제스처 delegate를 건드리지 않는다는 방침은 [ADR-0007](adr-0007-navigation-back-gesture-action-boundary.md)로 대체)
 - Date: 2026-02-18
 - Last Updated: 2026-02-20
 - Owners: FiveGuyes team

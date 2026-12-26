@@ -82,13 +82,11 @@ App ──> Domain   (구현체 조립)
 
 ## 고칠 위치 정하기
 
-증상이 보이는 곳이 아니라 원인이 있는 layer를 고친다. 값이 어디서 들어와 어디까지 흘러가는지, 다음에 올 변화가 어디를 건드리는지 넓게 보되, 한 곳만 고치면 되는 지점을 찾아 좁게 고친다.
+증상이 보이는 곳이 아니라 원인이 있는 layer를 고친다.
 
-1. **뜻과 모양이 맞아야 한다.** 값의 의미와 타입이 어긋나면 그것이 원인이다. 변환으로 덮지 않고 타입을 바꾼다.
-2. **고치는 위치는 그 지식을 가진 layer다.** 안쪽 layer가 바깥을 보정하지 않는다. 아래 Dependency Direction을 따른다.
-3. **다음 변화를 하나만 구체적으로 가정한다.** 문서에 적힌 후속 후보가 실제로 주는 입력에서도 Domain이 바뀌지 않는지 본다. 확인되지 않은 변화에 대비한 기능·코드는 만들지 않는다. 판단이 어려우면 "나중에 넣는다면 리팩터링 비용이 얼마인가"를 묻는다.
-4. **모양은 값의 의미를 따르고, 기능은 쓸 때 만든다.** 타입 모양을 정할 때는 4항이 3항보다 먼저다. 값이 원래 가변적이면 필드를 선택으로 두는 것은 대비가 아니라 의미를 맞추는 일이다. 아직 쓰지 않는 정렬·저장·포매팅은 만들지 않는다.
-5. **규약보다 타입으로 강제한다.** 컴파일러가 잡을 수 있는 형태가 있으면 "이 값은 UTC 정오다" 같은 약속 대신 그쪽을 택한다.
+- 값의 의미와 타입이 어긋나면 변환으로 덮지 않고 타입을 바꾼다. "이 값은 UTC 정오다" 같은 약속보다 컴파일러가 잡는 형태를 택한다.
+- 그 지식을 가진 layer에서 고친다. 안쪽 layer가 바깥의 형식을 보정하지 않는다.
+- 타입의 모양은 값의 의미를 따르고(원래 없을 수 있는 값이면 optional), 정렬·저장·포매팅 같은 기능은 쓸 때 만든다.
 
 적용 사례: [ADR-0009](../../history/decisions/adr-0009-publication-date-as-partial-civil-date.md)
 
@@ -120,6 +118,7 @@ App ──> Domain   (구현체 조립)
 | `NavigationRootView` | `ScreenFactory`와 `NavigationCoordinator`를 만들고, `NavigationStack`의 경로와 화면을 연결한다. `NavigationCoordinator`를 environment로 View에 제공한다 |
 | `NavigationCoordinator` | 화면 이동 상태를 관리한다. Presentation에 속한다 |
 
+- 위 구조는 목표다. `ScreenFactory`는 아직 없고 지금은 `NavigationCoordinator`가 그 일을 한다(`history/backlog.md`).
 - `AppDependencies`가 `...Using` 구현이 사용하는 내부 UseCase까지 조립한다. 내부 UseCase는 ViewModel에 노출하지 않는다.
 
 ### Presentation
@@ -168,7 +167,7 @@ func submit() async -> Destination?     // 화면 이동: 판단 결과만 반�
 | 규칙 | 내용 |
 |---|---|
 | 의존 방향 | 패키지는 앱 코드와 다른 패키지를 import하지 않는다. 앱의 조립 코드(App)와 Platform·Data만 패키지를 import한다. `Presentation/Preview/`는 조립 코드로 보아 예외다. Domain·Presentation·Shared는 패키지를 모른다 |
-| 언어 모드 | `swiftLanguageModes: [.v6]`. 공개 타입은 `Sendable`이고 전역 가변 상태를 두지 않는다. 앱 타깃의 Swift 6 전환은 패키지 분리가 끝난 뒤 별도로 정한다 |
+| 언어 모드 | `swiftLanguageModes: [.v6]`. 공개 타입은 `Sendable`이고 전역 가변 상태를 두지 않는다. 앱·테스트 타깃은 아직 Swift 5 모드이고 전환은 GitHub #223에서 다룬다 |
 | 테스트 | 패키지 안의 테스트 타깃에 Swift Testing으로 쓰고, `scripts/verify.sh`의 '패키지 테스트' 단계가 패키지 스킴으로 실행한다 |
 | 문서 | 패키지의 공개 API와 규칙은 `services/<서비스>/`에 둔다. 패키지 폴더 안에는 코드만 둔다 |
 
