@@ -5,7 +5,7 @@ FiveGuyes(한입독서)는 iOS SwiftUI 앱이다. `FiveGuyes/FiveGuyes.xcodeproj
 ## Getting Started
 
 1. `FiveGuyes/Config.xcconfig`가 없으면 `cp FiveGuyes/Config.xcconfig.example FiveGuyes/Config.xcconfig`를 실행한다. 없으면 빌드가 실패한다.
-2. PR 전에 `scripts/verify.sh`(lint와 테스트)를 통과시킨다. macOS와 Xcode가 필요하다. 실행할 수 없는 환경이면 PR의 검증란에 그렇게 적고 CI 결과로 확인한다.
+2. PR 전에 `scripts/verify.sh`(lint와 테스트)를 통과시킨다. 문서만 바꿨으면 생략한다. macOS와 Xcode가 필요하다. 실행할 수 없는 환경이면 PR의 검증란에 그렇게 적고 CI 결과로 확인한다.
 
 ## Code Map
 

@@ -22,7 +22,7 @@ cp FiveGuyes/Config.xcconfig.example FiveGuyes/Config.xcconfig
 ## Build and Test
 
 ```bash
-# 패키지 해석, lint, 단일 시뮬레이터 테스트
+# lint, 단일 시뮬레이터 테스트
 scripts/verify.sh
 
 # 특정 시뮬레이터로 검사
@@ -40,14 +40,9 @@ cd FiveGuyes && ../scripts/swiftlint.sh lint --no-cache
 - `verify.sh`와 위 lint 명령은 SwiftLint 0.65.1을 첫 실행 시 내려받아 SHA-256을 확인하고 `.build/tools/`에 보관한다. 이후 실행할 때도 보관된 실행 파일의 SHA-256을 확인하며, 일치하지 않으면 다시 내려받는다.
 - Xcode에서 앱을 빌드하면 lint 결과가 코드 옆에 표시된다. error 규칙을 어기면 빌드가 실패한다. 보관된 실행 파일이 없으면 내려받지 않고 lint를 건너뛰며, `verify.sh`를 한 번 실행하라는 경고를 띄운다.
 
-## Pre-push Hook
+## CI
 
-| 동작 | 명령 (클론마다 한 번) |
-|---|---|
-| 켜기 | `git config core.hooksPath .githooks` |
-| 끄기 | `git config --unset core.hooksPath` |
-
-hook은 클론마다 위 명령으로 활성화해야 한다. 활성화하면 push 전에 `scripts/verify.sh`를 실행하고, 커밋 안 된 변경이 있거나 HEAD가 아닌 커밋을 push하면 거부한다. 건너뛰려면 `git push --no-verify`를 쓴다. git worktree에서도 동작한다. hook 설정과 무관하게 `develop`·`main` 대상 PR과 `develop` 푸시에는 CI가 실행된다.
+`develop`·`main` 대상 PR과 `develop` 푸시에서 `scripts/verify.sh`를 실행한다. 문서(`.md`, `.svg`)만 바뀌면 실행하지 않는다.
 
 ## Local Files
 
