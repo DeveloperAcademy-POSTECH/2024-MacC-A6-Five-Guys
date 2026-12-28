@@ -18,6 +18,7 @@
 - 테스트 호스트 감지: `ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil`. 값은 빈 문자열로 들어오므로 존재 여부만 본다.
 - plist 감지: 번들에 `GoogleService-Info.plist` 파일이 있는지만 본다. 값이 틀린 plist는 `FirebaseApp.configure()`가 시작 중 크래시한다.
 - `FIREBASE_ANALYTICS_COLLECTION_ENABLED`는 앱 타깃 빌드 설정(Debug `NO`, Release `YES`)을 `Info.plist`가 받는다. Firebase가 시작하자마자 보내는 자동 이벤트(`first_open` 등)까지 막기 위한 것이다. `Config.xcconfig`는 gitignore 대상이라 여기에 넣지 않는다.
+- Crashlytics 수집은 앱 타깃 빌드 설정 `FIREBASE_CRASHLYTICS_COLLECTION_ENABLED`(Debug `NO`, Release `YES`)를 `Info.plist`의 `FirebaseCrashlyticsCollectionEnabled`가 받는다. Debug에서 난 크래시가 실서비스 집계에 섞이지 않게 한다. GA 확인 모드를 켜도 바뀌지 않는다.
 - 수집 설정은 앱을 다시 실행해도 유지되므로, 코드가 Debug 실행마다 `true`/`false`를 명시한다.
 
 ## 진짜 plist가 필요할 때

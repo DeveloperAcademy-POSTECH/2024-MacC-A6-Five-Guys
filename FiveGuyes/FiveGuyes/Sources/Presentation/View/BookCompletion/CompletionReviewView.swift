@@ -12,7 +12,6 @@ struct CompletionReviewView: View {
 
     @State private var viewModel: CompletionReviewViewModel
     @FocusState private var isFocusedTextEditor: Bool
-    @ObservedObject private var keyboardObserver = KeyboardObserver()
 
     @Environment(NavigationCoordinator.self) var navigationCoordinator: NavigationCoordinator
 
@@ -59,21 +58,18 @@ struct CompletionReviewView: View {
 
                 Spacer()
 
-                if keyboardObserver.keyboardIsVisible {
-                    Button {
-                        Task {
-                            await submitReview()
-                        }
-                    } label: {
-                        Text("저장")
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 56)
-                            .background(Color.Colors.green1)
-                            .foregroundStyle(Color.Fills.white)
+                Button {
+                    Task {
+                        await submitReview()
                     }
-                    .ignoresSafeArea(.keyboard, edges: .bottom)
-                    .disabled(viewModel.isSubmitting)
+                } label: {
+                    Text("저장")
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 56)
+                        .background(Color.Colors.green1)
+                        .foregroundStyle(Color.Fills.white)
                 }
+                .disabled(viewModel.isSubmitting)
             }
         }
         .alert(isPresented: $bindableViewModel.showEmptyReviewAlert) {
