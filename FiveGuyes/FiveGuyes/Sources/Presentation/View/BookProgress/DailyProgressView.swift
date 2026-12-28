@@ -81,7 +81,6 @@ struct DailyProgressView: View {
                         .foregroundStyle(Color.Fills.white)
 
                 }
-                .ignoresSafeArea(.keyboard, edges: .bottom)
                 .disabled(viewModel.isSubmitting)
             }
 
