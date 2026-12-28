@@ -6,5 +6,6 @@
 //
 
 protocol SystemSettingsOpening {
+    @MainActor
     func openSettings()
 }

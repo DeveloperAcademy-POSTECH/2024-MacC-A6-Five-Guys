@@ -23,6 +23,7 @@ protocol NotificationSettingUsing {
         isNotificationDisabled: Bool,
         userBook: FGUserBook?
     ) async
+    @MainActor
     func openSystemSettings()
 }
 
@@ -103,6 +104,7 @@ struct NotificationSettingUseCase: NotificationSettingUsing {
         await notificationService.updateMorningNotification(for: userBook)
     }
 
+    @MainActor
     func openSystemSettings() {
         systemSettingsOpener.openSettings()
     }

@@ -8,7 +8,7 @@
 import Foundation
 
 /// 앱의 "하루 경계" 기준(현재 04:00)을 계산하는 정책 인터페이스입니다.
-protocol DayBoundaryProviding {
+protocol DayBoundaryProviding: Sendable {
     /// 현재 시각을 정책 기준 하루로 정규화한 값을 반환합니다.
     func adjustedNow() -> Date
 }

@@ -9,7 +9,7 @@ import Foundation
 
 enum SettingsDateKeyPolicy {
     /// legacy `Date` 기반 설정 데이터를 key로 보정할 때는 legacy fallback 정책 타임존을 유지합니다.
-    private static var legacySettingsCalendar: Calendar = {
+    private static let legacySettingsCalendar: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
         calendar.locale = Locale(identifier: "en_US_POSIX")
         calendar.timeZone = TimeZone(identifier: LegacyTimeZoneFallbackPolicy.settingsDateKeyFallbackTimeZoneID)

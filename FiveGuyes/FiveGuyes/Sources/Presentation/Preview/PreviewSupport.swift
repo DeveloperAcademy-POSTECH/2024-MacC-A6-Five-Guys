@@ -207,7 +207,7 @@ final class PreviewBookUseCaseStub: ReadingLibraryUsing,
 }
 
 @MainActor
-final class PreviewNotificationManager: NotificationManaging {
+final class PreviewNotificationManager {
     var currentStatus: NotificationAuthorizationStatus = .authorized
 
     func requestAuthorization() async -> Bool {
@@ -224,6 +224,9 @@ final class PreviewNotificationManager: NotificationManaging {
 
     func updateMorningNotification(for readingBook: FGUserBook) async {}
 }
+
+// 클래스 선언에 바로 붙이면 async 메서드의 메인 액터 격리가 풀려 컴파일되지 않는다 (swiftlang/swift#86944).
+extension PreviewNotificationManager: NotificationManaging {}
 
 final class PreviewNotificationSettingsStore: NotificationSettingsStoring {
     private var isDisabled: Bool

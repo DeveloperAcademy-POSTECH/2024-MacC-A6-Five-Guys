@@ -82,6 +82,7 @@ struct NotificationManagerTests {
     }
 
     @Test("권한 조회 중 앱 알림을 끄면 이전 조회 결과로 알림을 재등록하지 않는다")
+    @MainActor
     func updateMorningNotification_whenAppDisabledDuringAuthorization_doesNotAddRequest() async {
         let notificationCenter = UserNotificationCenterStub()
         let authorizationGate = AsyncGate()

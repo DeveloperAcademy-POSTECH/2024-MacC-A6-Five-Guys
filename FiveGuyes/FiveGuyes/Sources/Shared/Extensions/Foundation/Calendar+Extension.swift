@@ -8,7 +8,7 @@
 import Foundation
 
 extension Calendar {
-    static var app: Calendar = {
+    static let app: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
         calendar.locale = Locale(identifier: "ko_KR")
         // UI locale은 한국형 표기를 유지하고, 날짜 버킷팅 기준은 현재 기기 타임존을 따른다.
