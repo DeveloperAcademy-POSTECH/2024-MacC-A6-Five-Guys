@@ -13,12 +13,9 @@ protocol DailyReadingUsing {
 }
 
 protocol ReadingPlanUsing {
-    func updateReadingPlan(
-        bookId: UUID,
-        startDate: Date,
-        targetEndDate: Date,
-        excludedReadingDays: [Date]
-    ) async throws
+    func updateReadingPlan(bookId: UUID, change: ReadingPlanChange) async throws
+    /// 저장하지 않고, 수정한 계획에서 남은 날과 하루 분량을 계산합니다.
+    func remainingPlan(for book: FGUserBook, change: ReadingPlanChange) -> RemainingReadingPlan
     func today() -> Date
 }
 
@@ -50,29 +47,33 @@ struct DailyReadingUseCase: DailyReadingUsing {
 
 struct ReadingPlanUseCase: ReadingPlanUsing {
     private let updateReadingPlanUseCase: UpdateReadingPlanUseCase
+    private let scheduleCalculator: ReadingScheduleCalculator
     private let todayProvider: any ReadingDateProviding
 
     init(
         updateReadingPlanUseCase: UpdateReadingPlanUseCase,
+        scheduleCalculator: ReadingScheduleCalculator,
         todayProvider: any ReadingDateProviding
     ) {
         self.updateReadingPlanUseCase = updateReadingPlanUseCase
+        self.scheduleCalculator = scheduleCalculator
         self.todayProvider = todayProvider
     }
 
-    func updateReadingPlan(
-        bookId: UUID,
-        startDate: Date,
-        targetEndDate: Date,
-        excludedReadingDays: [Date]
-    ) async throws {
+    func updateReadingPlan(bookId: UUID, change: ReadingPlanChange) async throws {
         let today = todayProvider.today()
         try await updateReadingPlanUseCase.execute(
             bookId: bookId,
-            startDate: startDate,
-            targetEndDate: targetEndDate,
-            excludedReadingDays: excludedReadingDays,
+            change: change,
             today: today
+        )
+    }
+
+    func remainingPlan(for book: FGUserBook, change: ReadingPlanChange) -> RemainingReadingPlan {
+        scheduleCalculator.remainingPlan(
+            settings: change.applied(to: book.userSettings),
+            progress: book.readingProgress,
+            today: todayProvider.today()
         )
     }
 
@@ -187,22 +188,16 @@ struct UpdateReadingPlanUseCase {
     let scheduleCalculator: ReadingScheduleCalculator
     let timeZoneProvider: any ReadingTimeZoneProviding
 
-    func execute(
-        bookId: UUID,
-        startDate: Date,
-        targetEndDate: Date,
-        excludedReadingDays: [Date],
-        today: Date
-    ) async throws {
+    /// - Throws: 마지막 쪽을 이미 읽은 쪽 이하로 바꾸면 `ScheduleCalculationError.invalidPageRange`
+    func execute(bookId: UUID, change: ReadingPlanChange, today: Date) async throws {
         let currentBook = try await repo.fetchBook(by: bookId)
 
-        let newSettings = FGUserSetting(
-            startPage: currentBook.userSettings.startPage,
-            targetEndPage: currentBook.userSettings.targetEndPage,
-            startDate: startDate,
-            targetEndDate: targetEndDate,
-            excludedReadingDays: excludedReadingDays
-        )
+        let isEndPageChanged = change.targetEndPage != currentBook.userSettings.targetEndPage
+        if isEndPageChanged && change.targetEndPage < currentBook.minimumTargetEndPage {
+            throw ScheduleCalculationError.invalidPageRange
+        }
+
+        let newSettings = change.applied(to: currentBook.userSettings)
 
         let updatedProgress = try scheduleCalculator.rescheduleForSettingsChange(
             newSettings: newSettings,

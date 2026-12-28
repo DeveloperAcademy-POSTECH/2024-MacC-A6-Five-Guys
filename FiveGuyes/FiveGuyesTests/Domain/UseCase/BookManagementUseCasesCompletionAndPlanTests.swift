@@ -291,9 +291,12 @@ extension BookManagementUseCasesTests {
 
         try await useCase.updateReadingPlan(
             bookId: testBook.id,
-            startDate: newStartDate,
-            targetEndDate: newEndDate,
-            excludedReadingDays: excludedDays
+            change: ReadingPlanChange(
+                targetEndPage: 300,
+                startDate: newStartDate,
+                targetEndDate: newEndDate,
+                excludedReadingDays: excludedDays
+            )
         )
 
         let updatedBook = try await mockRepo.fetchBook(by: testBook.id)
@@ -322,9 +325,12 @@ extension BookManagementUseCasesTests {
 
         try await useCase.updateReadingPlan(
             bookId: testBook.id,
-            startDate: makeDate("2025-01-01"),
-            targetEndDate: makeDate("2025-02-10"),
-            excludedReadingDays: []
+            change: ReadingPlanChange(
+                targetEndPage: 300,
+                startDate: makeDate("2025-01-01"),
+                targetEndDate: makeDate("2025-02-10"),
+                excludedReadingDays: []
+            )
         )
 
         #expect(todayProvider.callCount == 1)

@@ -123,6 +123,7 @@ struct BookManagementUseCasesTests {
                 scheduleCalculator: ReadingScheduleCalculator(),
                 timeZoneProvider: timeZoneProvider
             ),
+            scheduleCalculator: ReadingScheduleCalculator(),
             todayProvider: todayProvider
         )
     }
