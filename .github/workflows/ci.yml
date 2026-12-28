@@ -14,16 +14,8 @@ concurrency:
 
 jobs:
   build-and-test:
-    name: 측정 ${{ matrix.name }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: mac15-final, os: macos-15 }
-          - { name: mac26-final, os: macos-26 }
-          - { name: mac15-ios18, os: macos-15, destination: 'platform=iOS Simulator,name=iPhone 16,OS=18.5' }
-          - { name: mac26-buildcache, os: macos-26, buildcache: 'true' }
-    runs-on: ${{ matrix.os }}
+    name: Build & Test
+    runs-on: macos-15
     timeout-minutes: 45
 
     env:
@@ -64,24 +56,13 @@ jobs:
           key: swiftlint-${{ runner.os }}-${{ hashFiles('scripts/swiftlint.sh') }}
 
       # 시뮬레이터 선택, lint, 단일 시뮬레이터 테스트는 로컬과 같은 스크립트가 맡는다.
-      - name: Cache build (측정용)
-        if: matrix.buildcache
-        uses: actions/cache@v4
-        with:
-          path: ~/Library/Developer/Xcode/DerivedData/CompilationCache.noindex
-          key: xcode-cas-${{ matrix.name }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: xcode-cas-${{ matrix.name }}-
-
       - name: Verify
-        env:
-          SIMULATOR_DESTINATION: ${{ matrix.destination }}
-          XCODE_EXTRA: ${{ matrix.buildcache && 'COMPILATION_CACHE_ENABLE_CACHING=YES' || '' }}
         run: CI=true RESULT_BUNDLE_PATH=TestResults.xcresult scripts/verify.sh
 
       - name: Upload test results
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: TestResults-${{ matrix.name }}
+          name: TestResults
           path: TestResults*.xcresult
           retention-days: 7

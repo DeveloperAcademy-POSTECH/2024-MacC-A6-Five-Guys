@@ -61,5 +61,4 @@ args=(test -project FiveGuyes/FiveGuyes.xcodeproj -scheme FiveGuyes -destination
 [[ -z "$RESULT_BUNDLE_PATH" ]] || args+=(-resultBundlePath "$RESULT_BUNDLE_PATH")
 # CI는 Package.resolved에 고정된 버전만 쓰고 원격 저장소를 다시 확인하지 않는다.
 [[ "${CI:-}" != true ]] || args+=(-onlyUsePackageVersionsFromResolvedFile -skipPackageUpdates CODE_SIGNING_ALLOWED=NO)
-[[ -z "${XCODE_EXTRA:-}" ]] || args+=("$XCODE_EXTRA")
 run_stage '테스트' env SWIFTLINT_ALREADY_RUN=1 xcodebuild "${args[@]}"
