@@ -15,6 +15,7 @@ struct ReadingDateEditView: View {
     @State private var viewModel: ReadingDateEditViewModel
     @State private var readingDateSettingViewModel: ReadingDateSettingViewModel
     @StateObject private var calendarCellModel: CalendarCellModel
+    @State private var isEndPageSheetPresented = false
 
     private var today: Date
     private let calendarCalculator = CalendarCalculator()
@@ -26,14 +27,11 @@ struct ReadingDateEditView: View {
         )
     }
 
-    private var pagesPerDay: Int {
-        let userSettings = userBook.userSettings
-
-        return readingDateSettingViewModel.pagesPerDay(
-            startPage: userSettings.startPage,
-            targetEndPage: userSettings.targetEndPage,
+    private var selectedPeriod: ReadingPlanPeriod {
+        ReadingPlanPeriod(
             startDate: calendarCellModel.getStartDate(),
-            endDate: calendarCellModel.getEndDate()
+            endDate: calendarCellModel.getEndDate(),
+            excludedReadingDays: calendarCellModel.getExcludedDates()
         )
     }
 
@@ -81,8 +79,14 @@ struct ReadingDateEditView: View {
 
             nextButton()
         }
-        .navigationTitle("목표기간 수정하기")
+        .navigationTitle("독서 계획 수정하기")
         .customNavigationBackButton()
+        .onChange(of: selectedPeriod, initial: true) { _, period in
+            viewModel.updatePeriod(period)
+        }
+        .sheet(isPresented: $isEndPageSheetPresented) {
+            EndPageEditSheet(viewModel: viewModel)
+        }
     }
 
     private func descriptionText() -> some View {
@@ -111,7 +115,7 @@ struct ReadingDateEditView: View {
             }
         } label: {
             RoundedRectangle(cornerRadius: 16)
-                .fill(calendarCellModel.isRangeComplete() ? Color.Colors.green1 : Color.Fills.lightGreen)
+                .fill(viewModel.canSubmit ? Color.Colors.green1 : Color.Fills.lightGreen)
                 .frame(maxWidth: .infinity)
                 .frame(height: 56)
                 .overlay {
@@ -124,7 +128,7 @@ struct ReadingDateEditView: View {
         .padding(.top, 14)
         .padding(.bottom, 21)
         .padding(.horizontal, 16)
-        .disabled(!calendarCellModel.isRangeComplete() || viewModel.isSubmitting)
+        .disabled(!viewModel.canSubmit)
     }
 
     private func goalSelectionText() -> some View {
@@ -135,14 +139,43 @@ struct ReadingDateEditView: View {
 
                 Text(">\(title.subjectParticle())")
 
-                Text("\(userBook.userSettings.targetEndPage)")
-                    .pageTextStyle()
+                endPageButton()
                     .padding(.horizontal, 8)
 
                 Text("쪽까지예요")
+                    .fixedSize()
             }
             .lineLimit(1)
 
+            planStatusText()
+        }
+    }
+
+    private func endPageButton() -> some View {
+        Button {
+            viewModel.resetEndPageInput()
+            isEndPageSheetPresented = true
+        } label: {
+            HStack(spacing: 4) {
+                Text("\(viewModel.targetEndPage)")
+                Image(systemName: "pencil")
+            }
+            .pageTextStyle()
+        }
+        .fixedSize()
+        .accessibilityLabel("마지막 쪽 \(viewModel.targetEndPage)쪽 수정하기")
+    }
+
+    @ViewBuilder
+    private func planStatusText() -> some View {
+        switch viewModel.planStatus {
+        case .periodIncomplete:
+            Text("목표기간을 선택해주세요")
+                .padding(.vertical, 4)
+        case .noRemainingDays:
+            Text("남은 날이 없어요. 종료일을 늘려주세요")
+                .padding(.vertical, 4)
+        case .ready(let pagesPerDay):
             HStack(spacing: 8) {
                 Text("매일")
 
@@ -163,17 +196,7 @@ struct ReadingDateEditView: View {
 
     @MainActor
     private func submitReadingPlanUpdate() async {
-        guard let startDate = calendarCellModel.getStartDate(),
-              let endDate = calendarCellModel.getEndDate() else { return }
-
-        let excludedDays = calendarCellModel.getExcludedDates()
-
-        let isUpdated = await viewModel.submitReadingPlanUpdate(
-            bookId: userBook.id,
-            startDate: startDate,
-            endDate: endDate,
-            excludedReadingDays: excludedDays
-        )
+        let isUpdated = await viewModel.submitReadingPlanUpdate()
 
         if isUpdated {
             navigationCoordinator.popToRoot()
@@ -189,6 +212,7 @@ struct ReadingDateEditView: View {
         ReadingDateEditView(
             userBook: binding.userBook,
             viewModel: ReadingDateEditViewModel(
+                userBook: binding.userBook,
                 readingPlanUseCase: binding.useCase
             ),
             readingDateSettingViewModel: ReadingDateSettingViewModel(
@@ -217,6 +241,7 @@ struct ReadingDateEditView: View {
         ReadingDateEditView(
             userBook: binding.userBook,
             viewModel: ReadingDateEditViewModel(
+                userBook: binding.userBook,
                 readingPlanUseCase: binding.useCase
             ),
             readingDateSettingViewModel: ReadingDateSettingViewModel(

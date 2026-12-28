@@ -119,6 +119,7 @@ final class AppDependencies {
         )
         self.readingPlanUseCase = ReadingPlanUseCase(
             updateReadingPlanUseCase: updateReadingPlanUseCase,
+            scheduleCalculator: scheduleCalculator,
             todayProvider: readingDateProvider
         )
         self.readingGoalMetricsUseCase = readingGoalMetricsUseCase

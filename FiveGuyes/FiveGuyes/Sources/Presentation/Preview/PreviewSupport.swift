@@ -181,23 +181,19 @@ final class PreviewBookUseCaseStub: ReadingLibraryUsing,
         throw RepoError.notFound
     }
 
-    func updateReadingPlan(
-        bookId: UUID,
-        startDate: Date,
-        targetEndDate: Date,
-        excludedReadingDays: [Date]
-    ) async throws {
+    func updateReadingPlan(bookId: UUID, change: ReadingPlanChange) async throws {
         guard let index = store.readingBooks.firstIndex(where: { $0.id == bookId }) else {
             throw RepoError.notFound
         }
 
-        let currentSettings = store.readingBooks[index].userSettings
-        store.readingBooks[index].userSettings = FGUserSetting(
-            startPage: currentSettings.startPage,
-            targetEndPage: currentSettings.targetEndPage,
-            startDate: startDate,
-            targetEndDate: targetEndDate,
-            excludedReadingDays: excludedReadingDays
+        store.readingBooks[index].userSettings = change.applied(to: store.readingBooks[index].userSettings)
+    }
+
+    func remainingPlan(for book: FGUserBook, change: ReadingPlanChange) -> RemainingReadingPlan {
+        ReadingScheduleCalculator().remainingPlan(
+            settings: change.applied(to: book.userSettings),
+            progress: book.readingProgress,
+            today: today()
         )
     }
 
