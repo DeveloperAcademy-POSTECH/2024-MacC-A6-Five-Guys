@@ -170,11 +170,9 @@ struct ReadingDateEditView: View {
     private func planStatusText() -> some View {
         switch viewModel.planStatus {
         case .periodIncomplete:
-            Text("목표기간을 선택해주세요")
-                .padding(.vertical, 4)
+            planGuideText("목표기간을 선택해주세요")
         case .noRemainingDays:
-            Text("남은 날이 없어요. 종료일을 늘려주세요")
-                .padding(.vertical, 4)
+            planGuideText("남은 날이 없어요. 종료일을 늘려주세요")
         case .ready(let pagesPerDay):
             HStack(spacing: 8) {
                 Text("매일")
@@ -185,6 +183,13 @@ struct ReadingDateEditView: View {
                 Text("쪽만 읽으면 돼요")
             }
         }
+    }
+
+    /// 안내가 바뀌어도 아래 캘린더가 밀리지 않게 `pageTextStyle` 줄과 높이를 맞춘다.
+    private func planGuideText(_ text: String) -> some View {
+        Text(text)
+            .fontStyle(.title2, weight: .semibold)
+            .padding(.vertical, 4)
     }
 
     private func restDaySelectionText() -> some View {
