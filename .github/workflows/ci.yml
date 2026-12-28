@@ -14,8 +14,16 @@ concurrency:
 
 jobs:
   build-and-test:
-    name: Build & Test
-    runs-on: macos-15
+    name: 측정 ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: mac15-merged, os: macos-15 }
+          - { name: mac26-merged, os: macos-26 }
+          - { name: mac26-merged-preboot, os: macos-26, preboot: 'true' }
+          - { name: mac26-original, os: macos-26, original: 'true' }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
 
     env:
@@ -56,13 +64,21 @@ jobs:
           key: swiftlint-${{ runner.os }}-${{ hashFiles('scripts/swiftlint.sh') }}
 
       # 시뮬레이터 선택, lint, 단일 시뮬레이터 테스트는 로컬과 같은 스크립트가 맡는다.
+      - name: 원래 스크립트로 되돌리기 (비교용)
+        if: matrix.original
+        run: |
+          git fetch --depth=1 origin develop
+          git checkout FETCH_HEAD -- scripts FiveGuyes/FiveGuyes.xcodeproj/xcshareddata/xcschemes
+
       - name: Verify
+        env:
+          PREBOOT: ${{ matrix.preboot }}
         run: CI=true RESULT_BUNDLE_PATH=TestResults.xcresult scripts/verify.sh
 
       - name: Upload test results
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: TestResults
+          name: TestResults-${{ matrix.name }}
           path: TestResults*.xcresult
           retention-days: 7
