@@ -40,8 +40,11 @@ enum NotificationType {
 
     func dateContent(today: Date) -> Date? {
         switch self {
-        case .morning(let readingBook), .night(let readingBook):
+        case .morning(let readingBook):
             return readingBook.readingProgress.findNextReadingDay(today: today)
+        case .night(let readingBook):
+            // 독서일이 끝나는 자정은 달력으로 다음 날 00:00이다.
+            return readingBook.readingProgress.findNextReadingDay(today: today)?.addDays(1)
         }
     }
 
@@ -50,7 +53,7 @@ enum NotificationType {
         case .morning:
             return settingsStore.fetchNotificationReminderTime()
         case .night:
-            return (24, 0)
+            return (0, 0)
         }
     }
 
