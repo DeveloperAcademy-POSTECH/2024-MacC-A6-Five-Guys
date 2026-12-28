@@ -74,12 +74,22 @@ test_package() {
     )
 }
 
+# CI에서는 시뮬레이터를 미리 켜 빌드하는 동안 준비되게 한다. 미리 켜 두지 않으면
+# xcodebuild가 테스트 단계마다 시뮬레이터를 켜고 끈다.
+boot_simulator() {
+    local udid=${destination##*id=}
+    [[ "$destination" == *id=* ]] || return 0
+    xcrun simctl boot "$udid" || echo "시뮬레이터를 미리 켜지 못했습니다. xcodebuild가 직접 켭니다."
+}
+
 [[ -f FiveGuyes/Config.xcconfig ]] || { echo 'FiveGuyes/Config.xcconfig가 없습니다. Config.xcconfig.example을 복사하세요.'; exit 1; }
 run_stage '결과 번들 확인' check_result_bundle
 run_stage 'lint' bash -c 'cd FiveGuyes && ../scripts/swiftlint.sh lint --no-cache'
 run_stage '시뮬레이터 선택' select_destination
+[[ "${CI:-}" != true ]] || run_stage '시뮬레이터 켜기' boot_simulator
 run_stage '패키지 테스트' test_package
 args=(test -project FiveGuyes/FiveGuyes.xcodeproj -scheme FiveGuyes -destination "$destination" -clonedSourcePackagesDirPath "$SPM_DIR" -parallel-testing-enabled NO -maximum-concurrent-test-simulator-destinations 1)
 [[ -z "$RESULT_BUNDLE_PATH" ]] || args+=(-resultBundlePath "$RESULT_BUNDLE_PATH")
-[[ "${CI:-}" != true ]] || args+=(CODE_SIGNING_ALLOWED=NO)
+# CI는 Package.resolved에 고정된 버전만 쓰고 원격 저장소를 다시 확인하지 않는다.
+[[ "${CI:-}" != true ]] || args+=(-onlyUsePackageVersionsFromResolvedFile -skipPackageUpdates CODE_SIGNING_ALLOWED=NO)
 run_stage '테스트' env SWIFTLINT_ALREADY_RUN=1 xcodebuild "${args[@]}"
