@@ -14,8 +14,16 @@ concurrency:
 
 jobs:
   build-and-test:
-    name: Build & Test
-    runs-on: macos-15
+    name: 측정 ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: before-1, before: 'true' }
+          - { name: after-1 }
+          - { name: before-2, before: 'true' }
+          - { name: after-2 }
+    runs-on: macos-26
     timeout-minutes: 45
 
     env:
@@ -56,6 +64,12 @@ jobs:
           key: swiftlint-${{ runner.os }}-${{ hashFiles('scripts/swiftlint.sh') }}
 
       # 시뮬레이터 선택, lint, 단일 시뮬레이터 테스트는 로컬과 같은 스크립트가 맡는다.
+      - name: 개선 전 구성으로 되돌리기 (측정용)
+        if: matrix.before
+        run: |
+          git fetch --depth=1 origin 4e29e5e8a91b7c2516e1f7ce64717a0c25744294
+          git checkout FETCH_HEAD -- scripts FiveGuyes/FiveGuyes.xcodeproj/xcshareddata/xcschemes FiveGuyes/FiveGuyes.xcodeproj/project.pbxproj
+
       - name: Verify
         run: CI=true RESULT_BUNDLE_PATH=TestResults.xcresult scripts/verify.sh
 
@@ -63,6 +77,6 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: TestResults
+          name: TestResults-${{ matrix.name }}
           path: TestResults*.xcresult
           retention-days: 7
