@@ -19,10 +19,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: mac15-merged, os: macos-15 }
-          - { name: mac26-merged, os: macos-26 }
-          - { name: mac26-merged-preboot, os: macos-26, preboot: 'true' }
-          - { name: mac26-original, os: macos-26, original: 'true' }
+          - { name: mac26-nodebug, os: macos-26, nodebug: 'true' }
+          - { name: mac26-nodebug-preboot, os: macos-26, nodebug: 'true', preboot: 'true' }
+          - { name: mac15-nodebug, os: macos-15, nodebug: 'true' }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
 
@@ -64,16 +63,32 @@ jobs:
           key: swiftlint-${{ runner.os }}-${{ hashFiles('scripts/swiftlint.sh') }}
 
       # 시뮬레이터 선택, lint, 단일 시뮬레이터 테스트는 로컬과 같은 스크립트가 맡는다.
-      - name: 원래 스크립트로 되돌리기 (비교용)
-        if: matrix.original
+      - name: 디버거 연결 끄기 (측정용)
+        if: matrix.nodebug
         run: |
-          git fetch --depth=1 origin develop
-          git checkout FETCH_HEAD -- scripts FiveGuyes/FiveGuyes.xcodeproj/xcshareddata/xcschemes
+          python3 - <<'PY'
+          import re
+          path = 'FiveGuyes/FiveGuyes.xcodeproj/xcshareddata/xcschemes/FiveGuyes.xcscheme'
+          text = open(path).read()
+          def patch(match):
+              block = re.sub(r'selectedDebuggerIdentifier = "[^"]*"', 'selectedDebuggerIdentifier = ""', match.group(0))
+              return re.sub(r'selectedLauncherIdentifier = "[^"]*"', 'selectedLauncherIdentifier = "Xcode.IDEFoundation.Launcher.PosixSpawn"', block)
+          open(path, 'w').write(re.sub(r'<TestAction\b.*?</TestAction>', patch, text, flags=re.S))
+          PY
+          git diff --stat
+          ! git diff --quiet
 
       - name: Verify
         env:
           PREBOOT: ${{ matrix.preboot }}
-        run: CI=true RESULT_BUNDLE_PATH=TestResults.xcresult scripts/verify.sh
+        run: |
+          while true; do date; ps -Aro %cpu,comm | head -8; sleep 15; done > cpu.log 2>/dev/null &
+          sampler=$!
+          status=0
+          CI=true RESULT_BUNDLE_PATH=TestResults.xcresult scripts/verify.sh || status=$?
+          kill "$sampler" || true
+          cat cpu.log
+          exit "$status"
 
       - name: Upload test results
         if: failure()
