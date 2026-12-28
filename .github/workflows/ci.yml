@@ -19,9 +19,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: mac26-nodebug, os: macos-26, nodebug: 'true' }
-          - { name: mac26-nodebug-preboot, os: macos-26, nodebug: 'true', preboot: 'true' }
-          - { name: mac15-nodebug, os: macos-15, nodebug: 'true' }
+          - { name: mac15-final, os: macos-15 }
+          - { name: mac26-final, os: macos-26 }
+          - { name: mac15-ios18, os: macos-15, destination: 'platform=iOS Simulator,name=iPhone 16,OS=18.5' }
+          - { name: mac26-buildcache, os: macos-26, buildcache: 'true' }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
 
@@ -63,32 +64,19 @@ jobs:
           key: swiftlint-${{ runner.os }}-${{ hashFiles('scripts/swiftlint.sh') }}
 
       # 시뮬레이터 선택, lint, 단일 시뮬레이터 테스트는 로컬과 같은 스크립트가 맡는다.
-      - name: 디버거 연결 끄기 (측정용)
-        if: matrix.nodebug
-        run: |
-          python3 - <<'PY'
-          import re
-          path = 'FiveGuyes/FiveGuyes.xcodeproj/xcshareddata/xcschemes/FiveGuyes.xcscheme'
-          text = open(path).read()
-          def patch(match):
-              block = re.sub(r'selectedDebuggerIdentifier = "[^"]*"', 'selectedDebuggerIdentifier = ""', match.group(0))
-              return re.sub(r'selectedLauncherIdentifier = "[^"]*"', 'selectedLauncherIdentifier = "Xcode.IDEFoundation.Launcher.PosixSpawn"', block)
-          open(path, 'w').write(re.sub(r'<TestAction\b.*?</TestAction>', patch, text, flags=re.S))
-          PY
-          git diff --stat
-          ! git diff --quiet
+      - name: Cache build (측정용)
+        if: matrix.buildcache
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Developer/Xcode/DerivedData/CompilationCache.noindex
+          key: xcode-cas-${{ matrix.name }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: xcode-cas-${{ matrix.name }}-
 
       - name: Verify
         env:
-          PREBOOT: ${{ matrix.preboot }}
-        run: |
-          while true; do date; ps -Aro %cpu,comm | head -8; sleep 15; done > cpu.log 2>/dev/null &
-          sampler=$!
-          status=0
-          CI=true RESULT_BUNDLE_PATH=TestResults.xcresult scripts/verify.sh || status=$?
-          kill "$sampler" || true
-          cat cpu.log
-          exit "$status"
+          SIMULATOR_DESTINATION: ${{ matrix.destination }}
+          XCODE_EXTRA: ${{ matrix.buildcache && 'COMPILATION_CACHE_ENABLE_CACHING=YES' || '' }}
+        run: CI=true RESULT_BUNDLE_PATH=TestResults.xcresult scripts/verify.sh
 
       - name: Upload test results
         if: failure()
