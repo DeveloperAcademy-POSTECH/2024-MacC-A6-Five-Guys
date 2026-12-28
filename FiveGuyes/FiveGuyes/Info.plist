@@ -8,6 +8,8 @@
 	<string>$(NL_API_KEY)</string>
 	<key>FIREBASE_ANALYTICS_COLLECTION_ENABLED</key>
 	<string>$(FIREBASE_ANALYTICS_COLLECTION_ENABLED)</string>
+	<key>FirebaseCrashlyticsCollectionEnabled</key>
+	<string>$(FIREBASE_CRASHLYTICS_COLLECTION_ENABLED)</string>
 	<key>FirebaseAutomaticScreenReportingEnabled</key>
 	<false/>
 	<key>ITSAppUsesNonExemptEncryption</key>
