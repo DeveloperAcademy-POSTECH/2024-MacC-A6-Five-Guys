@@ -285,15 +285,17 @@ final class ReadingPlanUseCaseStub: ReadingPlanUsing {
     var updateReadingPlanError: Error?
     var updateReadingPlanDelayNanoseconds: UInt64 = 0
     var updateReadingPlanCallCount = 0
+    var lastChange: ReadingPlanChange?
+    var remainingPlanResult = RemainingReadingPlan(days: 10, pagesPerDay: 20)
     var todayValue: Date = .distantPast
 
-    func updateReadingPlan(
-        bookId: UUID,
-        startDate: Date,
-        targetEndDate: Date,
-        excludedReadingDays: [Date]
-    ) async throws {
+    func remainingPlan(for book: FGUserBook, change: ReadingPlanChange) -> RemainingReadingPlan {
+        remainingPlanResult
+    }
+
+    func updateReadingPlan(bookId: UUID, change: ReadingPlanChange) async throws {
         updateReadingPlanCallCount += 1
+        lastChange = change
         if updateReadingPlanDelayNanoseconds > 0 {
             try? await Task.sleep(nanoseconds: updateReadingPlanDelayNanoseconds)
         }

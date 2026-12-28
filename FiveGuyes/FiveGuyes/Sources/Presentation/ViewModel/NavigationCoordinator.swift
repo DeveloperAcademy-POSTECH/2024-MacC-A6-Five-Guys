@@ -415,6 +415,7 @@ extension NavigationCoordinator {
             ReadingDateEditView(
                 userBook: book,
                 viewModel: ReadingDateEditViewModel(
+                    userBook: book,
                     readingPlanUseCase: appDependencies.readingPlanUseCase
                 ),
                 readingDateSettingViewModel: ReadingDateSettingViewModel(

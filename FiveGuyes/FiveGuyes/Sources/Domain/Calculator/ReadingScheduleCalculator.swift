@@ -269,6 +269,8 @@ struct ReadingScheduleCalculator {
     }
 
     /// 설정 변경 후 목표를 재분배합니다.
+    ///
+    /// 이미 읽은 기록과 마지막으로 읽은 쪽은 유지하고, 남은 쪽만 남은 날에 다시 나눕니다.
     /// - Parameters:
     ///   - newSettings: 새로운 설정
     ///   - progress: 현재 독서 진행 상황
@@ -282,49 +284,50 @@ struct ReadingScheduleCalculator {
         today: Date,
         activeTimeZoneID: String = ReadingRecord.legacyDefaultTimeZoneID
     ) throws -> FGReadingProgress {
-        if newSettings.startDateKey >= today.readingDateKey {
-            return try createInitialSchedule(
-                settings: newSettings,
-                activeTimeZoneID: activeTimeZoneID
-            )
+        let firstDate = firstRemainingDate(settings: newSettings, progress: progress, today: today)
+
+        return try adjustFutureTargets(
+            settings: newSettings,
+            progress: cleanedProgress(progress: progress, settings: newSettings),
+            fromDate: firstDate.addDays(-1),
+            activeTimeZoneID: activeTimeZoneID
+        )
+    }
+
+    /// 설정대로 재분배했을 때 남은 날 수와 하루 분량을 계산합니다.
+    func remainingPlan(
+        settings: FGUserSetting,
+        progress: FGReadingProgress,
+        today: Date
+    ) -> RemainingReadingPlan {
+        let remainingDays = (try? dateMath.validDays(
+            from: firstRemainingDate(settings: settings, progress: progress, today: today),
+            to: settings.targetEndDate,
+            excluding: settings.excludedReadingDays
+        )) ?? 0
+        let remainingPages = settings.targetEndPage - progress.lastReadPage
+
+        guard remainingDays > 0, remainingPages > 0 else {
+            return RemainingReadingPlan(days: remainingDays, pagesPerDay: 0)
         }
 
-        let cleanedBase = cleanedProgress(progress: progress, settings: newSettings)
-
-        let todayKey = today.readingDateKey
-        if let todayRecord = cleanedBase.dailyReadingRecords[todayKey.rawValue],
-           todayRecord.pagesRead > 0 {
-            return try adjustFutureTargets(
-                settings: newSettings,
-                progress: cleanedBase,
-                fromDate: today,
-                activeTimeZoneID: activeTimeZoneID
-            )
-        }
-
-        do {
-            let newSegment = try makeScheduleSegment(
-                settings: newSettings,
-                startDate: today,
-                startPageExclusive: cleanedBase.lastReadPage,
-                activeTimeZoneID: activeTimeZoneID
-            )
-
-            let mergedProgress = mergeProgress(
-                base: cleanedBase,
-                replacingFrom: today,
-                with: newSegment
-            )
-
-            return mergedProgress
-        } catch let error as DateMathCalculator.MathError {
-            throw ScheduleCalculationError.calculationFailed(underlying: error)
-        } catch let error as PageMathCalculator.MathError {
-            throw ScheduleCalculationError.calculationFailed(underlying: error)
-        }
+        // 남은 쪽이 남은 날보다 적어도 0쪽으로 안내하지 않는다.
+        return RemainingReadingPlan(days: remainingDays, pagesPerDay: max(1, remainingPages / remainingDays))
     }
 
     // MARK: - Private Helper Methods
+
+    /// 남은 쪽을 나누기 시작할 날짜. 오늘 이미 읽었으면 내일부터이고, 시작일보다 빠를 수 없습니다.
+    private func firstRemainingDate(
+        settings: FGUserSetting,
+        progress: FGReadingProgress,
+        today: Date
+    ) -> Date {
+        let hasReadToday = (progress.getDailyReadingRecord(for: today)?.pagesRead ?? 0) > 0
+        let nextReadableDate = hasReadToday ? today.addDays(1) : today
+
+        return nextReadableDate.readingDateKey < settings.startDateKey ? settings.startDate : nextReadableDate
+    }
 
     private func needsRecalculation(
         hasUpdatedSettings: Bool,
@@ -430,6 +433,7 @@ struct ReadingScheduleCalculator {
         )
     }
 
+    /// 새 설정에 맞지 않는 계획을 지웁니다. 실제로 읽은 기록은 기간이 바뀌어도 남깁니다.
     private func cleanedProgress(
         progress: FGReadingProgress,
         settings: FGUserSetting
@@ -438,7 +442,9 @@ struct ReadingScheduleCalculator {
         let endKey = settings.targetEndDateKey
         let excludedKeys = Set(settings.excludedReadingDayKeys)
 
-        let cleanedRecords = progress.dailyReadingRecords.filter { key, _ in
+        let cleanedRecords = progress.dailyReadingRecords.filter { key, record in
+            if record.pagesRead > 0 { return true }
+
             let readingDateKey = ReadingDateKey.fromStoredKey(key)
             return readingDateKey >= startKey
                 && readingDateKey <= endKey

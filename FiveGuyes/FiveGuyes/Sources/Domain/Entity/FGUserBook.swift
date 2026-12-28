@@ -13,6 +13,11 @@ struct FGUserBook: Identifiable, Hashable {
     var userSettings: FGUserSetting
     var readingProgress: FGReadingProgress
     var completionStatus: FGCompletionStatus
+
+    /// 마지막 쪽으로 정할 수 있는 가장 작은 값. 이미 읽은 쪽과 시작 쪽보다 커야 합니다.
+    var minimumTargetEndPage: Int {
+        max(userSettings.startPage, readingProgress.lastReadPage) + 1
+    }
 }
 
 struct FGBookMetaData: Hashable {

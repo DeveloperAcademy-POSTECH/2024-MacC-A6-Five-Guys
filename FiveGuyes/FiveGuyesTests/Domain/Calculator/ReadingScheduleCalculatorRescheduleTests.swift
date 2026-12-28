@@ -177,7 +177,7 @@ extension ReadingScheduleCalculatorTests {
         #expect(result.dailyReadingRecords["2025-01-15"]?.targetPages == 100)
     }
 
-    @Test("rescheduleForSettingsChange - 시작일 미래로 변경")
+    @Test("rescheduleForSettingsChange - 시작일을 미래로 바꿔도 읽은 기록은 유지")
     func rescheduleForSettingsChange_futureStartDate() throws {
         let progress = try makeProgressWithReadingHistory(
             startDate: makeDate("2025-01-10"),
@@ -200,8 +200,67 @@ extension ReadingScheduleCalculatorTests {
             today: makeDate("2025-01-15")
         )
 
-        #expect(result.dailyReadingRecords["2025-01-10"] == nil)
+        #expect(result.dailyReadingRecords["2025-01-10"]?.pagesRead == 10)
+        #expect(result.dailyReadingRecords["2025-01-11"] == nil)
         #expect(result.dailyReadingRecords["2025-01-25"] != nil)
+        #expect(result.lastReadPage == 10)
+    }
+
+    @Test("rescheduleForSettingsChange - 시작 당일에 읽고 종료일을 바꾸면 오늘 기록을 유지")
+    func rescheduleForSettingsChange_onStartDate_keepsTodayReading() throws {
+        let today = makeDate("2025-01-10")
+        let progress = try makeProgressWithReadingHistory(
+            startDate: today,
+            endDate: makeDate("2025-01-14"),
+            readDates: [today: 40]
+        )
+
+        let result = try calculator.rescheduleForSettingsChange(
+            newSettings: makeSettings(startDate: today, targetEndDate: makeDate("2025-01-13")),
+            progress: progress,
+            today: today
+        )
+
+        #expect(result.dailyReadingRecords["2025-01-10"]?.pagesRead == 40)
+        #expect(result.lastReadPage == 40)
+        #expect(result.dailyReadingRecords["2025-01-11"]?.targetPages == 60)
+        #expect(result.dailyReadingRecords["2025-01-13"]?.targetPages == 100)
+        #expect(result.dailyReadingRecords["2025-01-14"] == nil)
+    }
+
+    @Test("remainingPlan - 오늘 읽었고 종료일이 오늘이면 남은 날이 없다")
+    func remainingPlan_readTodayOnLastDay_hasNoRemainingDays() {
+        let today = makeDate("2025-01-14")
+        let progress = FGReadingProgress(
+            dailyReadingRecords: ["2025-01-14": ReadingRecord(targetPages: 100, pagesRead: 100)],
+            lastReadDate: today,
+            lastReadPage: 100
+        )
+
+        let plan = calculator.remainingPlan(
+            settings: makeSettings(targetEndPage: 120, startDate: makeDate("2025-01-10"), targetEndDate: today),
+            progress: progress,
+            today: today
+        )
+
+        #expect(plan == RemainingReadingPlan(days: 0, pagesPerDay: 0))
+    }
+
+    @Test("remainingPlan - 쉬는 날을 빼고, 남은 쪽이 날보다 적어도 하루 1쪽으로 안내")
+    func remainingPlan_excludesRestDays_andShowsAtLeastOnePage() {
+        let progress = FGReadingProgress(dailyReadingRecords: [:], lastReadDate: nil, lastReadPage: 98)
+
+        let plan = calculator.remainingPlan(
+            settings: makeSettings(
+                startDate: makeDate("2025-01-10"),
+                targetEndDate: makeDate("2025-01-14"),
+                excludedReadingDays: [makeDate("2025-01-12")]
+            ),
+            progress: progress,
+            today: makeDate("2025-01-11")
+        )
+
+        #expect(plan == RemainingReadingPlan(days: 3, pagesPerDay: 1))
     }
 
     @Test("rescheduleForSettingsChange - 종료일 변경")
