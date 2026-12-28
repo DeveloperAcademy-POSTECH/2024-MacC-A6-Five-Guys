@@ -9,6 +9,7 @@ import SwiftUI
 
 struct ReadingDateEditView: View {
     @Environment(NavigationCoordinator.self) var navigationCoordinator: NavigationCoordinator
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let userBook: FGUserBook
 
@@ -18,6 +19,9 @@ struct ReadingDateEditView: View {
     @StateObject private var toastViewModel = ToastViewModel()
     @State private var isEditingEndPage = false
     @State private var isEndPageFieldFocused = false
+    @State private var availableHeight: CGFloat?
+    /// 키패드가 오르내리는 동안 캘린더와 아래 버튼이 눌리거나 밀리지 않게, 입력을 시작할 때 고정하는 높이
+    @State private var fixedPageHeight: CGFloat?
 
     private var today: Date
     private let calendarCalculator = CalendarCalculator()
@@ -65,17 +69,25 @@ struct ReadingDateEditView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            descriptionText()
-                .padding(.top, 32)
-                .padding(.bottom, 26)
+        ZStack {
+            VStack(alignment: .leading, spacing: 0) {
+                descriptionText()
+                    .padding(.top, 32)
+                    .padding(.bottom, 26)
+
+                // 보던 달과 스크롤 위치를 유지하기 위해 쪽수를 입력하는 동안에도 없애지 않고 감춘다.
+                calendarSection()
+                    .hiddenWhile(isEditingEndPage)
+            }
+            .frame(height: fixedPageHeight)
+            .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
 
             if isEditingEndPage {
                 endPageInputSection()
-            } else {
-                calendarSection()
+                    .transition(.opacity)
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { availableHeight = $0 }
         .navigationTitle("독서 계획 수정하기")
         .customNavigationBackButton(
             routeKey: .readingDateEdit,
@@ -94,18 +106,19 @@ struct ReadingDateEditView: View {
         }
     }
 
-    @ViewBuilder
     private func calendarSection() -> some View {
-        CalendarWeekdayHeader(calendarCalculator: calendarCalculator)
-            .padding(.bottom, 12)
+        VStack(alignment: .leading, spacing: 0) {
+            CalendarWeekdayHeader(calendarCalculator: calendarCalculator)
+                .padding(.bottom, 12)
 
-        DividerLine()
+            DividerLine()
 
-        ReadingDatePickerView(today: today, calendarCalculator: calendarCalculator, calendarCellManager: calendarCellModel)
+            ReadingDatePickerView(today: today, calendarCalculator: calendarCalculator, calendarCellManager: calendarCellModel)
 
-        DividerLine()
+            DividerLine()
 
-        nextButton()
+            nextButton()
+        }
     }
 
     /// 책 등록의 쪽수 입력 단계와 같은 모양으로, 안내 메시지와 버튼을 키패드 위에 둡니다.
@@ -190,9 +203,8 @@ struct ReadingDateEditView: View {
             }
             .lineLimit(1)
 
-            if !isEditingEndPage {
-                planStatusText()
-            }
+            planStatusText()
+                .hiddenWhile(isEditingEndPage)
         }
     }
 
@@ -209,11 +221,17 @@ struct ReadingDateEditView: View {
     }
 
     private func endPageTextField() -> some View {
-        CustomTextFieldRepresentable(
-            text: $viewModel.endPageInput,
-            isFocused: $isEndPageFieldFocused
-        )
-        .frame(height: 30)
+        HStack(spacing: 4) {
+            CustomTextFieldRepresentable(
+                text: $viewModel.endPageInput,
+                isFocused: $isEndPageFieldFocused
+            )
+            .frame(height: 30)
+
+            // `endPageButton`과 폭을 맞춰, 전환할 때 첫 줄이 움직이지 않게 한다.
+            Image(systemName: "pencil")
+                .hidden()
+        }
         .fixedSize()
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
@@ -235,6 +253,7 @@ struct ReadingDateEditView: View {
                 Text("매일")
 
                 Text("\(pagesPerDay)")
+                    .contentTransition(.numericText(value: Double(pagesPerDay)))
                     .pageTextStyle()
 
                 Text("쪽만 읽으면 돼요")
@@ -256,28 +275,50 @@ struct ReadingDateEditView: View {
         }
     }
 
-    private func startEndPageEditing() {
+    @MainActor
+    private func submitReadingPlanUpdate() async {
+        let isUpdated = await viewModel.submitReadingPlanUpdate()
+
+        if isUpdated {
+            navigationCoordinator.popToRoot()
+        }
+    }
+}
+
+// MARK: - 마지막 쪽 입력
+
+private extension ReadingDateEditView {
+    func startEndPageEditing() {
         viewModel.resetEndPageInput()
-        isEditingEndPage = true
+        // 입력하고 돌아온 직후에 다시 누르면 아직 줄어든 높이일 수 있어, 처음 값을 계속 쓴다.
+        fixedPageHeight = fixedPageHeight ?? availableHeight
         isEndPageFieldFocused = true
+        withAnimation(.easeOut) {
+            isEditingEndPage = true
+        }
     }
 
-    private func finishEndPageEditing() {
+    func finishEndPageEditing() {
         isEndPageFieldFocused = false
-        isEditingEndPage = false
+        withAnimation(.easeOut) {
+            isEditingEndPage = false
+        }
     }
 
-    private func applyEndPage() {
+    func applyEndPage() {
         guard viewModel.isEndPageInputValid else {
             toastViewModel.showToast(message: endPageErrorMessage)
             return
         }
 
-        viewModel.applyEndPageInput()
+        // 캘린더가 다시 보인 뒤에 하루 분량이 바뀌는 것이 보이도록 늦춘다.
+        withAnimation(reduceMotion ? nil : .easeOut.delay(0.3)) {
+            viewModel.applyEndPageInput()
+        }
         finishEndPageEditing()
     }
 
-    private var endPageErrorMessage: String {
+    var endPageErrorMessage: String {
         let minimumPage = viewModel.minimumEndPage
         // 아직 읽은 쪽이 없으면 시작 쪽이 최솟값을 정한다.
         let reason = viewModel.lastReadPage == minimumPage - 1
@@ -286,14 +327,14 @@ struct ReadingDateEditView: View {
 
         return "\(reason)\n\(minimumPage)쪽 이상으로 입력해주세요!"
     }
+}
 
-    @MainActor
-    private func submitReadingPlanUpdate() async {
-        let isUpdated = await viewModel.submitReadingPlanUpdate()
-
-        if isUpdated {
-            navigationCoordinator.popToRoot()
-        }
+private extension View {
+    /// 자리는 그대로 두고 화면, 터치, VoiceOver에서 감춥니다.
+    func hiddenWhile(_ isHidden: Bool) -> some View {
+        opacity(isHidden ? 0 : 1)
+            .allowsHitTesting(!isHidden)
+            .accessibilityHidden(isHidden)
     }
 }
 
