@@ -15,7 +15,9 @@ struct ReadingDateEditView: View {
     @State private var viewModel: ReadingDateEditViewModel
     @State private var readingDateSettingViewModel: ReadingDateSettingViewModel
     @StateObject private var calendarCellModel: CalendarCellModel
-    @State private var isEndPageSheetPresented = false
+    @StateObject private var toastViewModel = ToastViewModel()
+    @State private var isEditingEndPage = false
+    @State private var isEndPageFieldFocused = false
 
     private var today: Date
     private let calendarCalculator = CalendarCalculator()
@@ -68,24 +70,59 @@ struct ReadingDateEditView: View {
                 .padding(.top, 32)
                 .padding(.bottom, 26)
 
-            CalendarWeekdayHeader(calendarCalculator: calendarCalculator)
-                .padding(.bottom, 12)
-
-            DividerLine()
-
-            ReadingDatePickerView(today: today, calendarCalculator: calendarCalculator, calendarCellManager: calendarCellModel)
-
-            DividerLine()
-
-            nextButton()
+            if isEditingEndPage {
+                endPageInputSection()
+            } else {
+                calendarSection()
+            }
         }
         .navigationTitle("독서 계획 수정하기")
-        .customNavigationBackButton()
+        .customNavigationBackButton(
+            routeKey: .readingDateEdit,
+            beforeBackAction: {
+                // 쪽수 입력 중에는 화면을 나가지 않고, 입력을 버린 뒤 캘린더로 돌아간다.
+                if isEditingEndPage {
+                    finishEndPageEditing()
+                    return .cancel
+                }
+
+                return .proceed
+            }
+        )
         .onChange(of: selectedPeriod, initial: true) { _, period in
             viewModel.updatePeriod(period)
         }
-        .sheet(isPresented: $isEndPageSheetPresented) {
-            EndPageEditSheet(viewModel: viewModel)
+    }
+
+    @ViewBuilder
+    private func calendarSection() -> some View {
+        CalendarWeekdayHeader(calendarCalculator: calendarCalculator)
+            .padding(.bottom, 12)
+
+        DividerLine()
+
+        ReadingDatePickerView(today: today, calendarCalculator: calendarCalculator, calendarCellManager: calendarCellModel)
+
+        DividerLine()
+
+        nextButton()
+    }
+
+    /// 책 등록의 쪽수 입력 단계와 같은 모양으로, 안내 메시지와 버튼을 키패드 위에 둡니다.
+    private func endPageInputSection() -> some View {
+        VStack(spacing: 22) {
+            ToastView(viewModel: toastViewModel)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+
+            Button(action: applyEndPage) {
+                Text("적용")
+                    .fontStyle(.title2, weight: .semibold)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 56)
+                    .background(Color.Colors.green1)
+                    .foregroundStyle(Color.Fills.white)
+            }
         }
     }
 
@@ -139,23 +176,28 @@ struct ReadingDateEditView: View {
 
                 Text(">\(title.subjectParticle())")
 
-                endPageButton()
-                    .padding(.horizontal, 8)
+                Group {
+                    if isEditingEndPage {
+                        endPageTextField()
+                    } else {
+                        endPageButton()
+                    }
+                }
+                .padding(.horizontal, 8)
 
                 Text("쪽까지예요")
                     .fixedSize()
             }
             .lineLimit(1)
 
-            planStatusText()
+            if !isEditingEndPage {
+                planStatusText()
+            }
         }
     }
 
     private func endPageButton() -> some View {
-        Button {
-            viewModel.resetEndPageInput()
-            isEndPageSheetPresented = true
-        } label: {
+        Button(action: startEndPageEditing) {
             HStack(spacing: 4) {
                 Text("\(viewModel.targetEndPage)")
                 Image(systemName: "pencil")
@@ -164,6 +206,21 @@ struct ReadingDateEditView: View {
         }
         .fixedSize()
         .accessibilityLabel("마지막 쪽 \(viewModel.targetEndPage)쪽 수정하기")
+    }
+
+    private func endPageTextField() -> some View {
+        CustomTextFieldRepresentable(
+            text: $viewModel.endPageInput,
+            isFocused: $isEndPageFieldFocused
+        )
+        .frame(height: 30)
+        .fixedSize()
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background {
+            RoundedRectangle(cornerRadius: 8)
+                .foregroundStyle(Color.Fills.lightGreen)
+        }
     }
 
     @ViewBuilder
@@ -197,6 +254,37 @@ struct ReadingDateEditView: View {
             Text("쉬는 날을 다시 설정할 수 있어요!\n건너뛰어도 괜찮아요")
             Spacer()
         }
+    }
+
+    private func startEndPageEditing() {
+        viewModel.resetEndPageInput()
+        isEditingEndPage = true
+        isEndPageFieldFocused = true
+    }
+
+    private func finishEndPageEditing() {
+        isEndPageFieldFocused = false
+        isEditingEndPage = false
+    }
+
+    private func applyEndPage() {
+        guard viewModel.isEndPageInputValid else {
+            toastViewModel.showToast(message: endPageErrorMessage)
+            return
+        }
+
+        viewModel.applyEndPageInput()
+        finishEndPageEditing()
+    }
+
+    private var endPageErrorMessage: String {
+        let minimumPage = viewModel.minimumEndPage
+        // 아직 읽은 쪽이 없으면 시작 쪽이 최솟값을 정한다.
+        let reason = viewModel.lastReadPage == minimumPage - 1
+            ? "\(viewModel.lastReadPage)쪽까지 읽었어요."
+            : "\(minimumPage - 1)쪽부터 읽는 책이에요."
+
+        return "\(reason)\n\(minimumPage)쪽 이상으로 입력해주세요!"
     }
 
     @MainActor
