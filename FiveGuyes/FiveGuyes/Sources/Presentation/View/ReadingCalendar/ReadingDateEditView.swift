@@ -189,55 +189,62 @@ struct ReadingDateEditView: View {
 
                 Text(">\(title.subjectParticle())")
 
-                Group {
-                    if isEditingEndPage {
-                        endPageTextField()
-                    } else {
-                        endPageButton()
-                    }
-                }
-                .padding(.horizontal, 8)
+                endPageControl()
+                    .padding(.horizontal, 8)
 
                 Text("쪽까지예요")
                     .fixedSize()
+
+                // 연필이 빠진 자리를 줄 끝에 남겨, 긴 제목이 다시 늘어나며 움직이지 않게 한다.
+                if isEditingEndPage {
+                    Image(systemName: "pencil")
+                        .padding(.leading, 4)
+                        .hidden()
+                }
             }
             .lineLimit(1)
+            .transaction { if reduceMotion { $0.animation = nil } }
 
             planStatusText()
                 .hiddenWhile(isEditingEndPage)
         }
     }
 
-    private func endPageButton() -> some View {
-        Button(action: startEndPageEditing) {
-            HStack(spacing: 4) {
-                Text("\(viewModel.targetEndPage)")
-                Image(systemName: "pencil")
-            }
-            .pageTextStyle()
-        }
-        .fixedSize()
-        .accessibilityLabel("마지막 쪽 \(viewModel.targetEndPage)쪽 수정하기")
-    }
-
-    private func endPageTextField() -> some View {
+    /// 숫자는 제자리에서 바로 바뀌고, 연필이 흐려지는 만큼만 칸의 너비가 줄어든다.
+    private func endPageControl() -> some View {
         HStack(spacing: 4) {
-            CustomTextFieldRepresentable(
-                text: $viewModel.endPageInput,
-                isFocused: $isEndPageFieldFocused
-            )
-            .frame(height: 30)
+            if isEditingEndPage {
+                CustomTextFieldRepresentable(
+                    text: $viewModel.endPageInput,
+                    isFocused: $isEndPageFieldFocused
+                )
+                .frame(height: 30)
+                .transition(.identity)
+            } else {
+                Text("\(viewModel.targetEndPage)")
+                    .fontStyle(.title2, weight: .semibold)
+                    .transition(.identity)
+                    .accessibilityHidden(true)
 
-            // `endPageButton`과 폭을 맞춰, 전환할 때 첫 줄이 움직이지 않게 한다.
-            Image(systemName: "pencil")
-                .hidden()
+                Image(systemName: "pencil")
+                    .fontStyle(.title2, weight: .semibold)
+                    .transition(.opacity)
+                    .accessibilityHidden(true)
+            }
         }
         .fixedSize()
+        .foregroundStyle(Color.Colors.green2)
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
-        .background {
-            RoundedRectangle(cornerRadius: 8)
-                .foregroundStyle(Color.Fills.lightGreen)
+        .background(Color.Fills.lightGreen)
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .overlay {
+            if !isEditingEndPage {
+                Button(action: startEndPageEditing) {
+                    Color.clear.contentShape(Rectangle())
+                }
+                .accessibilityLabel("마지막 쪽 \(viewModel.targetEndPage)쪽 수정하기")
+            }
         }
     }
 
