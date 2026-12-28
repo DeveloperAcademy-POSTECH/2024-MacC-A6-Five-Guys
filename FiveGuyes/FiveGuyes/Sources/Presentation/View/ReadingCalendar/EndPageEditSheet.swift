@@ -38,6 +38,7 @@ struct EndPageEditSheet: View {
             Text(guideText)
                 .fontStyle(.body)
                 .foregroundStyle(viewModel.isEndPageInputValid ? Color.Labels.secondaryBlack2 : Color.red)
+                .fixedSize(horizontal: false, vertical: true)
 
             Spacer(minLength: 16)
 
@@ -47,7 +48,8 @@ struct EndPageEditSheet: View {
         .padding(.horizontal, 20)
         .padding(.bottom, 16)
         .background(Color.Fills.white)
-        .presentationDetents([.height(270)])
+        // 키패드가 없을 때도(외장 키보드) 안내 두 줄과 버튼이 하단 안전 영역 위에 들어가는 높이
+        .presentationDetents([.height(310)])
         .presentationDragIndicator(.visible)
         .onAppear {
             isFieldFocused = true
