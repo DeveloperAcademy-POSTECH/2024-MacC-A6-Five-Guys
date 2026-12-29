@@ -24,6 +24,8 @@ struct MainHomeView: View {
 
     @State private var activeBookID: UUID?
     @State private var selectedBookIndex: Int?
+    /// 종료일이 지나 안내 화면을 열어야 하는 책
+    @State private var overdueBooks: [FGUserBook] = []
 
     init(viewModel: MainHomeViewModel) {
         _viewModel = State(initialValue: viewModel)
@@ -42,6 +44,12 @@ struct MainHomeView: View {
             return readingBooks[selectedBookIndex]
         }
         return nil
+    }
+
+    private var canOpenUnfinishReading: Bool {
+        navigationCoordinator.isRootVisible
+            && navigationCoordinator.paths.isEmpty
+            && !overdueBooks.isEmpty
     }
 
     private var homeState: HomeState {
@@ -150,6 +158,12 @@ struct MainHomeView: View {
         }
         .task {
             await initializeHomeData()
+        }
+        // 홈이 나타나는 도중에 열면 돌아왔을 때 홈이 갱신되지 않고, 뒤로 쓸어넘기기도 막힌다.
+        .onChange(of: canOpenUnfinishReading) {
+            if canOpenUnfinishReading {
+                openUnfinishReading()
+            }
         }
     }
 
@@ -354,15 +368,17 @@ struct MainHomeView: View {
 
     @MainActor
     private func reassignReadingSchedules() async {
-        let overdueBooks = await viewModel.rescheduleOnAppOpen()
-        guard !overdueBooks.isEmpty else { return }
+        overdueBooks = await viewModel.rescheduleOnAppOpen()
+    }
 
+    private func openUnfinishReading() {
         for book in overdueBooks {
             navigationCoordinator.push(
                 .unfinishReading(book: book),
                 allowDuplicateRoute: true
             )
         }
+        overdueBooks = []
     }
 
     private func initializeActiveBookID() {

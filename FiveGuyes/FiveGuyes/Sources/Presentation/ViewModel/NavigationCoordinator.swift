@@ -179,6 +179,9 @@ final class NavigationCoordinator {
         }
     }
 
+    /// 루트(홈)가 전환을 마치고 화면에 나타나 있는지 여부입니다. `NavigationInteractivePopHost`가 갱신합니다.
+    var isRootVisible = false
+
     /// top route target 기준 훅 저장소입니다. (target -> registration)
     private var backHookRegistrationsByTarget: [BackHookTarget: BackHookRegistration] = [:]
     /// owner가 현재 어느 target에 바인딩됐는지 역인덱스로 관리합니다. (owner -> target)
