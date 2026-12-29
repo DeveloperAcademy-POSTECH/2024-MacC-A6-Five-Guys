@@ -7,12 +7,12 @@
 
 import Foundation
 
-protocol DailyReadingUsing {
+protocol DailyReadingUsing: Sendable {
     func recordReading(bookId: UUID, pagesRead: Int) async throws -> RecordReadingResult
     func today() -> Date
 }
 
-protocol ReadingPlanUsing {
+protocol ReadingPlanUsing: Sendable {
     func updateReadingPlan(bookId: UUID, change: ReadingPlanChange) async throws
     /// 저장하지 않고, 수정한 계획에서 남은 날과 하루 분량을 계산합니다.
     func remainingPlan(for book: FGUserBook, change: ReadingPlanChange) -> RemainingReadingPlan

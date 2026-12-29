@@ -43,7 +43,7 @@ struct CompletionCelebrationSummary: Equatable {
     }
 }
 
-protocol BookCompletionUsing {
+protocol BookCompletionUsing: Sendable {
     func completeBook(id: UUID, review: String) async throws
     func updateCompletionReview(id: UUID, review: String) async throws
     func completionCelebrationSummary(for book: FGUserBook) -> CompletionCelebrationSummary

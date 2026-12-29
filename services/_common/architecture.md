@@ -167,7 +167,7 @@ func submit() async -> Destination?     // 화면 이동: 판단 결과만 반�
 | 규칙 | 내용 |
 |---|---|
 | 의존 방향 | 패키지는 앱 코드와 다른 패키지를 import하지 않는다. 앱의 조립 코드(App)와 Platform·Data만 패키지를 import한다. `Presentation/Preview/`는 조립 코드로 보아 예외다. Domain·Presentation·Shared는 패키지를 모른다 |
-| 언어 모드 | `swiftLanguageModes: [.v6]`. 공개 타입은 `Sendable`이고 전역 가변 상태를 두지 않는다. 앱·테스트 타깃도 Swift 6 언어 모드이므로 데이터 경쟁은 빌드 오류가 된다 |
+| 언어 모드 | `swiftLanguageModes: [.v6]`. 공개 타입은 `Sendable`이고 전역 가변 상태를 두지 않는다. 앱·테스트 타깃도 Swift 6 언어 모드이므로 데이터 경쟁은 빌드 오류가 된다. 앱 타깃에는 `SWIFT_APPROACHABLE_CONCURRENCY`를 켜지 않는다. 켜면 액터를 정하지 않은 `async` 메서드가 메인 액터에서 돌아 화면 전환이 늦어진다. 그래서 `async`로 부르는 프로토콜은 `Sendable`로 선언한다 |
 | 테스트 | 패키지 안의 테스트 타깃에 Swift Testing으로 쓰고, `scripts/verify.sh`의 '패키지 테스트' 단계가 패키지 스킴으로 실행한다 |
 | 문서 | 패키지의 공개 API와 규칙은 `services/<서비스>/`에 둔다. 패키지 폴더 안에는 코드만 둔다 |
 

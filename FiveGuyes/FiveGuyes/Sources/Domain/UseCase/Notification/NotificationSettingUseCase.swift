@@ -12,7 +12,7 @@ struct NotificationSettingSnapshot {
     let isNotificationDisabled: Bool
 }
 
-protocol NotificationSettingUsing {
+protocol NotificationSettingUsing: Sendable {
     func loadSnapshot(now: Date) -> NotificationSettingSnapshot
     func prepareAuthorizationOnEntry() async -> NotificationAuthorizationStatus
     func refreshAuthorizationOnReturn(userBook: FGUserBook?) async -> NotificationAuthorizationStatus

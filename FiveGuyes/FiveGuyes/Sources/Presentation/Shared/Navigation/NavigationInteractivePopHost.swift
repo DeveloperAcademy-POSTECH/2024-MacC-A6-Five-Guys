@@ -22,8 +22,7 @@ struct NavigationInteractivePopHost: View {
 
     var body: some View {
         NavigationInteractivePopConfigurator(
-            isEnabled: navigationCoordinator.isInteractivePopEnabled,
-            onVisibilityChange: { navigationCoordinator.isRootVisible = $0 }
+            isEnabled: navigationCoordinator.isInteractivePopEnabled
         )
         .frame(width: 0, height: 0)
     }
@@ -31,11 +30,9 @@ struct NavigationInteractivePopHost: View {
 
 private struct NavigationInteractivePopConfigurator: UIViewControllerRepresentable {
     let isEnabled: Bool
-    let onVisibilityChange: (Bool) -> Void
 
     func makeUIViewController(context: Context) -> NavigationPopHostController {
         let viewController = NavigationPopHostController()
-        viewController.onVisibilityChange = onVisibilityChange
         viewController.isInteractivePopEnabled = isEnabled
         return viewController
     }
@@ -111,8 +108,6 @@ final class NavigationPopGestureDelegateTracker {
 private final class NavigationPopHostController: UIViewController {
     private let popGestureDelegateTracker = NavigationPopGestureDelegateTracker()
 
-    var onVisibilityChange: ((Bool) -> Void)?
-
     var isInteractivePopEnabled: Bool = false {
         didSet {
             applyPolicy()
@@ -130,12 +125,6 @@ private final class NavigationPopHostController: UIViewController {
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         applyPolicy()
-        onVisibilityChange?(true)
-    }
-
-    override func viewDidDisappear(_ animated: Bool) {
-        super.viewDidDisappear(animated)
-        onVisibilityChange?(false)
     }
 
     override func didMove(toParent parent: UIViewController?) {

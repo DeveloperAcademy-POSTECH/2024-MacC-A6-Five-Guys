@@ -9,7 +9,7 @@ import Foundation
 import SwiftData
 
 @MainActor
-final class SwiftDataBookRepo {
+final class SwiftDataBookRepo: BookRepo {
     typealias SDUserBook = UserBookSchemaV2.UserBookV2
 
     // MARK: - Properties
@@ -206,6 +206,3 @@ final class SwiftDataBookRepo {
         let migrationLogger: any MigrationDiagnosticLogging
     }
 }
-
-// 클래스 선언에 바로 붙이면 async 메서드의 메인 액터 격리가 풀려 컴파일되지 않는다 (swiftlang/swift#86944).
-extension SwiftDataBookRepo: BookRepo {}

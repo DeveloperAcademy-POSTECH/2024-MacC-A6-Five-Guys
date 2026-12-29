@@ -236,7 +236,7 @@ private struct FixedReadingDateProvider: ReadingDateProviding {
     }
 }
 
-private final class UserNotificationCenterStub: UserNotificationCentering {
+private final class UserNotificationCenterStub: UserNotificationCentering, @unchecked Sendable {
     var authorizationStatus: UNAuthorizationStatus = .authorized
     var requestAuthorizationGate: AsyncGate?
 
@@ -271,7 +271,7 @@ private final class UserNotificationCenterStub: UserNotificationCentering {
     }
 }
 
-private final class MutableNotificationSettingsStoreStub: NotificationSettingsStoring {
+private final class MutableNotificationSettingsStoreStub: NotificationSettingsStoring, @unchecked Sendable {
     var disabled: Bool
     private let reminderHour: Int
     private let reminderMinute: Int

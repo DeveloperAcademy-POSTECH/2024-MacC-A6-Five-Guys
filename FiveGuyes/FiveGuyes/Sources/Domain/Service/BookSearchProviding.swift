@@ -14,6 +14,6 @@ enum BookSearchError: Error, Equatable {
 }
 
 /// 검색어로 도서 목록을 가져온다. 외부 API 구현은 Platform에 있다.
-protocol BookSearchProviding {
+protocol BookSearchProviding: Sendable {
     func searchBooks(query: String) async throws -> [BookSearchItem]
 }
