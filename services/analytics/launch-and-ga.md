@@ -1,6 +1,6 @@
 # Analytics (Firebase / GA)
 
-앱 시작 시 Firebase 초기화, GA 수집, ATT 요청을 정하는 규칙과 GA 확인 모드 사용법.
+앱 시작 시 Firebase 초기화, GA 수집, ATT 요청을 정하는 규칙과 앱이 남기는 이벤트, GA 확인 모드 사용법.
 
 범위: GA 수집뿐 아니라 앱 시작 정책(`AppLaunchPolicy`) 전체를 다룬다. Firebase 초기화와 ATT 요청도 이 문서가 기준이다.
 
@@ -20,6 +20,26 @@
 - `FIREBASE_ANALYTICS_COLLECTION_ENABLED`는 앱 타깃 빌드 설정(Debug `NO`, Release `YES`)을 `Info.plist`가 받는다. Firebase가 시작하자마자 보내는 자동 이벤트(`first_open` 등)까지 막기 위한 것이다. `Config.xcconfig`는 gitignore 대상이라 여기에 넣지 않는다.
 - Crashlytics 수집은 앱 타깃 빌드 설정 `FIREBASE_CRASHLYTICS_COLLECTION_ENABLED`(Debug `NO`, Release `YES`)를 `Info.plist`의 `FirebaseCrashlyticsCollectionEnabled`가 받는다. Debug에서 난 크래시가 실서비스 집계에 섞이지 않게 한다. GA 확인 모드를 켜도 바뀌지 않는다.
 - 수집 설정은 앱을 다시 실행해도 유지되므로, 코드가 Debug 실행마다 `true`/`false`를 명시한다.
+
+## 앱이 남기는 이벤트
+
+### 완료 이벤트
+
+저장에 성공한 뒤 UseCase가 `AnalyticsEventLogging`으로 남긴다. 저장에 실패하거나 거절된 입력은 남기지 않는다.
+
+| 이벤트 | 남기는 때 | 매개변수 |
+|---|---|---|
+| `book_register` | 책을 등록했다 | `planned_pages` 읽기로 한 쪽수, `planned_days` 읽기로 한 날수(쉬는 날 제외) |
+| `reading_record` | 오늘 읽은 쪽을 저장했다. 같은 날 고쳐도 매번 남긴다 | `pages_advanced` 직전 기록보다 더 읽은 쪽수. 낮춰 고치면 0 |
+| `book_complete` | 읽던 책을 완독 처리했다. 책마다 한 번 | `completion_type` 마지막 쪽까지 읽었으면 `finished`, 아니면 `ended_early`. `reading_days` 읽은 날수 |
+
+- 이벤트 정의는 `Domain/Service/AnalyticsEventLogging.swift`, GA 이름과 매개변수 변환은 `Platform/Analytics/FirebaseAnalyticsEventLogger.swift`에 있다.
+- 책 제목, 저자, ISBN, 검색어, 소감은 보내지 않는다.
+- 매개변수를 GA 보고서에서 보려면 GA 관리 화면의 맞춤 정의에 등록해야 한다. 이벤트 횟수는 등록하지 않아도 보인다.
+
+### 화면 조회
+
+`Platform/Analytics/Tracking.swift`의 화면 이름을 `screen_view`로 남긴다. Firebase의 자동 화면 보고는 `Info.plist`의 `FirebaseAutomaticScreenReportingEnabled`로 껐다.
 
 ## 진짜 plist가 필요할 때
 
