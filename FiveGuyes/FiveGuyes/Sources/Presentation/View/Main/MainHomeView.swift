@@ -23,6 +23,7 @@ struct MainHomeView: View {
     @State private var topSafeAreaInset: CGFloat = 0
     @State private var showReadingBookAlert = false
     @State private var isHomeVisible = false
+    @State private var homeHiddenCount = 0
 
     @State private var activeBookID: UUID?
     @State private var selectedBookIndex: Int?
@@ -155,6 +156,7 @@ struct MainHomeView: View {
         }
         .onDisappear {
             isHomeVisible = false
+            homeHiddenCount += 1
         }
         .onChange(of: scenePhase) { _, newPhase in
             switch newPhase {
@@ -172,7 +174,6 @@ struct MainHomeView: View {
         }
         // 쓸어넘기기는 경로가 바뀌기 전에 홈이 먼저 나타난다. 그때 읽은 값에는 화면을 벗어나며 저장한 결과가 없으므로 다시 읽는다.
         .task(id: navigationCoordinator.stepPopExitCount) {
-            await navigationCoordinator.waitForStepPopExitAction()
             await initializeHomeData()
         }
     }
@@ -377,31 +378,39 @@ struct MainHomeView: View {
     }
 
     @MainActor
-    private func reassignReadingSchedules() async {
+    private func reassignReadingSchedules(exitCount: Int) async {
         let overdueBooks = await viewModel.rescheduleOnAppOpen()
-        await pushUnfinishReading(for: overdueBooks)
+        await pushUnfinishReading(for: overdueBooks, exitCount: exitCount)
     }
 
     @MainActor
-    private func pushUnfinishReading(for overdueBooks: [FGUserBook]) async {
+    private func pushUnfinishReading(for overdueBooks: [FGUserBook], exitCount: Int) async {
         // 다시 읽는 동안 다른 화면이 열렸거나 쓸어넘기는 중이면 띄우지 않는다. 홈으로 돌아오면 `.task`가 다시 띄운다.
         // 한 권씩 띄운다. 홈으로 돌아올 때마다 다시 읽으므로 다음 책은 그때 열린다.
         guard navigationCoordinator.paths.isEmpty, let book = overdueBooks.first else { return }
         await navigationCoordinator.waitForTransition()
 
-        // 취소됐으면 저장 전에 읽은 목록이라 방금 닫은 책이 들어 있을 수 있다.
-        guard navigationCoordinator.paths.isEmpty, !Task.isCancelled else { return }
+        // 읽는 사이 안내가 닫혀 저장이 시작됐으면 목록에 방금 닫은 책이 들어 있을 수 있다.
+        guard navigationCoordinator.paths.isEmpty,
+              !Task.isCancelled,
+              exitCount == navigationCoordinator.stepPopExitCount else { return }
         navigationCoordinator.push(.unfinishReading(book: book))
     }
 
     /// 앱을 켜 둔 채 날짜가 바뀐 뒤 돌아오면 `.task`가 다시 돌지 않으므로 여기서 다시 읽는다.
     @MainActor
     private func refreshAfterReturningToForeground() async {
+        let exitCount = navigationCoordinator.stepPopExitCount
+        let hiddenCount = homeHiddenCount
+        await navigationCoordinator.waitForStepPopExitAction()
+
         guard let overdueBooks = await viewModel.refreshAfterReturningToForeground(
             isHomeVisible: isHomeVisible
         ) else { return }
 
-        await pushUnfinishReading(for: overdueBooks)
+        // 이 작업은 `.task`와 달리 홈이 가려져도 취소되지 않는다. 그 사이 홈을 떠났다 돌아왔으면 `.task`가 다시 읽었으므로 맡긴다.
+        guard hiddenCount == homeHiddenCount else { return }
+        await pushUnfinishReading(for: overdueBooks, exitCount: exitCount)
     }
 
     private func initializeActiveBookID() {
@@ -410,8 +419,14 @@ struct MainHomeView: View {
 
     @MainActor
     private func initializeHomeData() async {
+        let exitCount = navigationCoordinator.stepPopExitCount
+        await navigationCoordinator.waitForStepPopExitAction()
+
         await viewModel.loadBooks()
-        await reassignReadingSchedules()
+        await reassignReadingSchedules(exitCount: exitCount)
+        // 그 사이 저장이 시작됐으면 새로 시작한 작업이 이어받는다. 저장 전 목록으로 알림을 다시 맞추지 않는다.
+        guard exitCount == navigationCoordinator.stepPopExitCount else { return }
+
         trackScreen()
         initializeActiveBookID()
         await viewModel.setupNotificationsForCurrentBook()
