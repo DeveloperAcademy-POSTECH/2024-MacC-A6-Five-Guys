@@ -122,6 +122,11 @@ struct BookBackupLedger: Codable, Equatable {
         entries[book.id] = entry
     }
 
+    /// 보낼 내용에 장부를 맞춘다. 언제 고쳤는지 모르므로 수정 시각은 바꾸지 않는다.
+    mutating func matchFingerprint(to book: FGUserBook) throws {
+        entries[book.id]?.fingerprint = try BookBackupFingerprint(book: book)
+    }
+
     mutating func recordDeletion(of id: UUID) {
         deletedIDs.insert(id)
     }

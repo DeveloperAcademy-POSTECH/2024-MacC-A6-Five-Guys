@@ -62,6 +62,7 @@ final class SwiftDataBookRepo: BookRepo {
         do {
             try modelContext.save()
         } catch {
+            modelContext.rollback()
             throw RepoError.saveFailed
         }
     }
@@ -74,6 +75,7 @@ final class SwiftDataBookRepo: BookRepo {
         do {
             try modelContext.save()
         } catch {
+            modelContext.rollback()
             throw RepoError.updateFailed
         }
     }
@@ -90,6 +92,7 @@ final class SwiftDataBookRepo: BookRepo {
             modelContext.delete(swiftDataBook)
             try modelContext.save()
         } catch {
+            modelContext.rollback()
             throw RepoError.deleteFailed
         }
     }
@@ -138,6 +141,7 @@ final class SwiftDataBookRepo: BookRepo {
         do {
             try modelContext.save()
         } catch {
+            modelContext.rollback()
             throw RepoError.updateFailed
         }
     }
@@ -150,6 +154,7 @@ final class SwiftDataBookRepo: BookRepo {
         do {
             try modelContext.save()
         } catch {
+            modelContext.rollback()
             throw RepoError.updateFailed
         }
     }

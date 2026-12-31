@@ -37,12 +37,15 @@ final class BackupTrackingBookRepo: BookRepo {
 
     func updateBook(_ book: FGUserBook) async throws {
         try await base.updateBook(book)
-        trackStoredBook(id: book.id)
+        trackUpdate(id: book.id, savedBook: book)
     }
 
     func updateBook(_ book: FGUserBook, ifUnchangedFrom original: FGUserBook) async throws {
         try await base.updateBook(book, ifUnchangedFrom: original)
-        trackStoredBook(id: book.id)
+        // 저장하지 않았을 수 있으므로 읽지 못하면 알리지 않는다. 앱이 다시 나눈 목표라 놓쳐도 기록을 잃지 않는다.
+        if let storedBook = storedBook(id: book.id) {
+            tracker.bookWasUpdated(storedBook)
+        }
     }
 
     func deleteBook(by id: UUID) async throws {
@@ -56,22 +59,26 @@ final class BackupTrackingBookRepo: BookRepo {
     }
 
     func updateSettings(bookId: UUID, settings: FGUserSetting) async throws {
+        var book = storedBook(id: bookId)
         try await base.updateSettings(bookId: bookId, settings: settings)
-        trackStoredBook(id: bookId)
+        book?.userSettings = settings
+        trackUpdate(id: bookId, savedBook: book)
     }
 
     func updateCompletionStatus(bookId: UUID, status: FGCompletionStatus) async throws {
+        var book = storedBook(id: bookId)
         try await base.updateCompletionStatus(bookId: bookId, status: status)
-        trackStoredBook(id: bookId)
+        book?.completionStatus = status
+        trackUpdate(id: bookId, savedBook: book)
     }
 
-    /// 놓친 변경은 다음 실행 때 백업이 찾아낸다.
-    private func trackStoredBook(id: UUID) {
-        guard let book = storedBook(id: id) else { return }
+    /// - Parameter savedBook: 저장한 뒤 읽지 못할 때 대신 알릴 책. 알리지 않으면 다른 기기의 이전 기록에 덮일 수 있다.
+    private func trackUpdate(id: UUID, savedBook: FGUserBook?) {
+        guard let book = storedBook(id: id) ?? savedBook else { return }
         tracker.bookWasUpdated(book)
     }
 
-    /// 저장소가 값을 다듬어 저장하므로 넘긴 값 대신 저장된 값을 읽는다. 저장은 끝났으므로 읽지 못해도 오류로 올리지 않는다.
+    /// 저장소가 값을 다듬어 저장하므로 넘긴 값 대신 저장된 값을 읽는다. 읽지 못해도 저장의 오류로 올리지 않는다.
     /// `fetchBook(by:)`은 부를 때마다 모든 책의 저장 형식을 검사해 느리므로 쓰지 않는다.
     private func storedBook(id: UUID) -> FGUserBook? {
         try? base.book(id: id)

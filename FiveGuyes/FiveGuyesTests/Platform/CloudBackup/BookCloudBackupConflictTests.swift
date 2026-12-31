@@ -7,6 +7,7 @@
 
 @testable import FiveGuyes
 import Foundation
+import SwiftData
 import Testing
 
 @Suite("iCloud 백업: 두 기기")
@@ -185,19 +186,62 @@ struct BookCloudBackupConflictTests {
         #expect(phone.engine.pendingIDs.isEmpty)
     }
 
-    @Test("백업이 알지 못한 수정도 서버의 이전 기록으로 덮지 않는다")
-    func untrackedEdit_isNotOverwrittenByOlderRecord() async throws {
+    @Test("저장한 뒤 다시 읽지 못해도 저장한 시각과 내용을 장부에 적는다", arguments: [true, false])
+    func readFailureAfterSave_isStillTracked(updatesSettings: Bool) async throws {
         let (phone, pad) = try await makeDevices()
+        let repo = BackupTrackingBookRepo(base: UnreadableAfterSaveRepo(base: phone.localRepo), tracker: phone.backup)
         phone.now += 10
-        try await phone.editReview(book.id, "이전")
-        await phone.sync()
+        if updatesSettings {
+            try await repo.updateSettings(bookId: book.id, settings: FGUserSetting(
+                startPage: book.userSettings.startPage,
+                targetEndPage: 200,
+                startDate: book.userSettings.startDate,
+                targetEndDate: book.userSettings.targetEndDate,
+                excludedReadingDays: []
+            ))
+        } else {
+            try await repo.updateCompletionStatus(
+                bookId: book.id,
+                status: FGCompletionStatus(isCompleted: true, reviewAfterCompletion: "먼저")
+            )
+        }
+        #expect(phone.entry(book.id)?.modifiedAt == phone.now)
+        #expect(phone.entry(book.id)?.needsUpload == true)
+
         pad.now += 20
-        try await editWithoutTracking(pad, review: "놓친 수정")
-
+        try await pad.editReview(book.id, "나중")
         await pad.sync()
+        phone.now += 1000
+        await phone.sync()
 
-        #expect(try pad.book(book.id)?.completionStatus.reviewAfterCompletion == "놓친 수정")
-        #expect(try server.payload(of: book.id)?.review == "놓친 수정")
+        #expect(try phone.book(book.id)?.completionStatus.reviewAfterCompletion == "나중")
+        #expect(try server.payload(of: book.id)?.review == "나중")
+    }
+
+    @Test("저장에 실패한 수정은 남지 않는다")
+    func failedSave_isRolledBack() async throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).store")
+        let schema = Schema([UserBookSchemaV2.UserBookV2.self])
+        let writable = try ModelContainer(
+            for: schema,
+            configurations: [ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none)]
+        )
+        try await SwiftDataBookRepo(modelContainer: writable).addBook(book)
+        let readOnly = try ModelContainer(
+            for: schema,
+            configurations: [ModelConfiguration(schema: schema, url: url, allowsSave: false, cloudKitDatabase: .none)]
+        )
+        let repo = SwiftDataBookRepo(modelContainer: readOnly)
+        let original = try #require(try repo.book(id: book.id))
+
+        await #expect(throws: RepoError.self) {
+            try await repo.updateCompletionStatus(
+                bookId: book.id,
+                status: FGCompletionStatus(isCompleted: true, reviewAfterCompletion: "실패")
+            )
+        }
+
+        #expect(try repo.book(id: book.id) == original)
     }
 
     @Test("장부가 모르는 내용을 올려도 같은 책을 되풀이해 올리지 않는다")
@@ -290,4 +334,41 @@ struct BookCloudBackupConflictTests {
         #expect(try phone.book(book.id) == pad.book(book.id))
         #expect(try phone.book(book.id)?.completionStatus.reviewAfterCompletion == "4번째")
     }
+}
+
+/// 저장은 되지만 그 뒤로 책을 읽지 못하는 저장소
+@MainActor
+private final class UnreadableAfterSaveRepo: BookRepo, BookBackupRepo {
+    private struct ReadError: Error {}
+    private let base: SwiftDataBookRepo
+    private var hasSaved = false
+
+    init(base: SwiftDataBookRepo) { self.base = base }
+
+    func book(id: UUID) throws -> FGUserBook? {
+        if hasSaved { throw ReadError() }
+        return try base.book(id: id)
+    }
+    func updateSettings(bookId: UUID, settings: FGUserSetting) async throws {
+        try await base.updateSettings(bookId: bookId, settings: settings)
+        hasSaved = true
+    }
+    func updateCompletionStatus(bookId: UUID, status: FGCompletionStatus) async throws {
+        try await base.updateCompletionStatus(bookId: bookId, status: status)
+        hasSaved = true
+    }
+
+    func allBooks() throws -> [FGUserBook] { try base.allBooks() }
+    func applyBackup(saving books: [FGUserBook], deleting ids: [UUID]) throws -> [FGUserBook] {
+        try base.applyBackup(saving: books, deleting: ids)
+    }
+    func fetchBook(by id: UUID) async throws -> FGUserBook { try await base.fetchBook(by: id) }
+    func addBook(_ book: FGUserBook) async throws { try await base.addBook(book) }
+    func updateBook(_ book: FGUserBook) async throws { try await base.updateBook(book) }
+    func updateBook(_ book: FGUserBook, ifUnchangedFrom original: FGUserBook) async throws {
+        try await base.updateBook(book, ifUnchangedFrom: original)
+    }
+    func deleteBook(by id: UUID) async throws { try await base.deleteBook(by: id) }
+    func getCompletedBooks() async throws -> [FGUserBook] { try await base.getCompletedBooks() }
+    func getReadingBooks() async throws -> [FGUserBook] { try await base.getReadingBooks() }
 }

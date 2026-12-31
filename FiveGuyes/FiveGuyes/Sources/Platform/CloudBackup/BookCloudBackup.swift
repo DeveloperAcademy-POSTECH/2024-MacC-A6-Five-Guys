@@ -151,10 +151,6 @@ final class BookCloudBackup {
 
             for record in records {
                 let localBook = localBooks[record.bookID]
-                if let localBook {
-                    // 저장한 뒤 읽지 못해 백업이 놓친 수정이 있으면, 서버 값으로 덮기 전에 장부에 적는다.
-                    try ledger.recordChange(of: localBook, isNew: false, now: now())
-                }
                 guard ledger.resolve(record, hasLocalBook: localBook != nil) == .takeServer else { continue }
                 do {
                     let payload = try JSONDecoder().decode(BookBackupPayload.self, from: record.payload)
@@ -452,10 +448,9 @@ extension BookCloudBackup: BookBackupEngineHandling {
 
         do {
             guard let book = try repo.book(id: id) else { return nil }
-            // 장부가 놓친 수정이 있으면 함께 적는다. 어긋난 채 보내면 보낸 뒤에도 남은 변경으로 보여 되풀이해 올린다.
-            try ledger.recordChange(of: book, isNew: false, now: now())
-            guard let entry = ledger.entries[id] else { return nil }
-            sendingEntries[id] = entry
+            // 장부가 저장된 내용과 어긋난 채 보내면, 보낸 뒤에도 남은 변경으로 보여 되풀이해 올린다.
+            try ledger.matchFingerprint(to: book)
+            sendingEntries[id] = ledger.entries[id]
             return BookBackupRecord(
                 bookID: id,
                 payload: try JSONEncoder().encode(BookBackupPayload(book: book)),
