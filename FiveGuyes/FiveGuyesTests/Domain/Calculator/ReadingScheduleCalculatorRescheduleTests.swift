@@ -288,4 +288,43 @@ extension ReadingScheduleCalculatorTests {
 
         #expect(result.dailyReadingRecords["2025-01-25"] != nil)
     }
+
+    @Test("정상 기록이면 목표 쪽은 마지막으로 읽은 쪽부터 남은 날에 고르게 나눈 값이다", arguments: [11, 12, 13, 14])
+    func reschedule_normalRecord_dividesFromLastReadPage(todayDay: Int) throws {
+        let settings = makeSettings(
+            startPage: 51,
+            targetEndPage: 140,
+            startDate: makeDate("2025-01-10"),
+            targetEndDate: makeDate("2025-01-14"),
+            excludedReadingDays: [makeDate("2025-01-13")]
+        )
+        let today = makeDate("2025-01-\(todayDay)")
+        let readingDays = [11, 12, 14].filter { $0 >= todayDay }
+
+        // 아직 안 읽음(50쪽)부터 마지막 쪽 직전(139쪽)까지, 정상으로 나올 수 있는 모든 기록
+        for lastReadPage in 50...139 {
+            let progress = FGReadingProgress(dailyReadingRecords: [:], lastReadDate: nil, lastReadPage: lastReadPage)
+            let remainingPages = 140 - lastReadPage
+            let (daily, remainder) = remainingPages.quotientAndRemainder(dividingBy: readingDays.count)
+
+            var expected: [String: Int] = [:]
+            var targetPages = lastReadPage
+            for (index, day) in readingDays.enumerated() {
+                targetPages += daily + (index >= readingDays.count - remainder ? 1 : 0)
+                expected["2025-01-\(day)"] = targetPages
+            }
+
+            let onAppOpen = try calculator.rescheduleOnAppOpen(settings: settings, progress: progress, today: today)
+            let afterRecord = try calculator.adjustFutureTargets(
+                settings: settings,
+                progress: progress,
+                fromDate: today.addDays(-1)
+            )
+            let plan = calculator.remainingPlan(settings: settings, progress: progress, today: today)
+
+            #expect(onAppOpen.dailyReadingRecords.mapValues(\.targetPages) == expected)
+            #expect(afterRecord.dailyReadingRecords.mapValues(\.targetPages) == expected)
+            #expect(plan == RemainingReadingPlan(days: readingDays.count, pagesPerDay: max(1, daily)))
+        }
+    }
 }

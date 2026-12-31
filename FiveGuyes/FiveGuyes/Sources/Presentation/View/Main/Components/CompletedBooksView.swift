@@ -9,6 +9,7 @@ import SwiftUI
 
 struct CompletedBooksView: View {
     @Environment(NavigationCoordinator.self) var navigationCoordinator: NavigationCoordinator
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var selectedBookIndex: Int = 0
     @State var showCompletionAlert: Bool = false
@@ -121,6 +122,12 @@ struct CompletedBooksView: View {
                     .frame(width: 115, height: 178)
                     .foregroundStyle(Color.Fills.lightGreen)
                     .padding(.horizontal, 20)
+            }
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            // 돌아올 때 홈이 종료 화면을 띄울 수 있어 삭제 확인창을 닫아 둔다.
+            if newPhase == .background {
+                showCompletionAlert = false
             }
         }
         .alert(isPresented: $showCompletionAlert) {
