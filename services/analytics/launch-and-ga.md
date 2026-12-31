@@ -41,6 +41,8 @@
 
 `Platform/Analytics/Tracking.swift`의 화면 이름을 `screen_view`로 남긴다. Firebase의 자동 화면 보고는 `Info.plist`의 `FirebaseAutomaticScreenReportingEnabled`로 껐다.
 
+화면 이름을 `screen_name`과 `screen_class`에 똑같이 넣는다. `screen_class`를 비우면 Firebase가 SwiftUI 창의 타입 이름으로 채우는데, iOS 27에서는 그 이름이 GA 한도인 100자를 넘어 `screen_name`까지 함께 버려진다(SDK 11.5.0과 13.3.0에서 확인).
+
 ## 진짜 plist가 필요할 때
 
 plist 없이도 Debug 앱 실행과 테스트가 가능하다. Firebase 동작을 실제로 확인할 때만 넣는다. 넣는 방법은 `handbook/where/setup.md`를 본다.
