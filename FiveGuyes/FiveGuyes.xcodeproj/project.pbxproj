@@ -27,6 +27,7 @@
 		2621EE202ED468E400CC5D72 /* .swiftlint.yml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; path = .swiftlint.yml; sourceTree = "<group>"; };
 		2621F1532ED495A800CC5D72 /* FiveGuyesTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = FiveGuyesTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		26890B912CAE811A008DFF49 /* FiveGuyes.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FiveGuyes.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A22500000000000000000004 /* FGNetwork */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = FGNetwork; path = Packages/FGNetwork; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -75,6 +76,7 @@
 		26890B882CAE811A008DFF49 = {
 			isa = PBXGroup;
 			children = (
+				A22500000000000000000004 /* FGNetwork */,
 				2621EE202ED468E400CC5D72 /* .swiftlint.yml */,
 				24F8A2162CEB290B00A01A76 /* Config.xcconfig */,
 				2621F0EF2ED46BCE00CC5D72 /* FiveGuyes */,

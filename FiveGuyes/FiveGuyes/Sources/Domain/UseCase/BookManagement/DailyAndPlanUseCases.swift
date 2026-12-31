@@ -87,6 +87,7 @@ struct RecordReadingUseCase {
     let notificationScheduler: any ReadingNotificationScheduling
     let scheduleCalculator: ReadingScheduleCalculator
     let timeZoneProvider: any ReadingTimeZoneProviding
+    let analyticsLogger: any AnalyticsEventLogging
 
     func execute(bookId: UUID, pagesRead: Int, readDate: Date) async throws -> RecordReadingResult {
         let currentBook = try await repo.fetchBook(by: bookId)
@@ -108,6 +109,7 @@ struct RecordReadingUseCase {
                 readDate: readDate,
                 activeTimeZoneID: activeTimeZoneID
             )
+            logReadingRecorded(previousBook: currentBook, pagesRead: pagesRead)
             return .dateExtended
         }
 
@@ -134,12 +136,24 @@ struct RecordReadingUseCase {
             repo: repo,
             notificationScheduler: notificationScheduler
         )
+        logReadingRecorded(previousBook: currentBook, pagesRead: pagesRead)
 
         if pagesRead >= currentBook.userSettings.targetEndPage {
             return .completed(updatedBook: updatedBook)
         }
 
         return .recorded(updatedBook: updatedBook)
+    }
+
+    private func logReadingRecorded(previousBook: FGUserBook, pagesRead: Int) {
+        let progress = previousBook.readingProgress
+        // 첫 기록이면 시작 쪽 바로 앞까지 읽은 것으로 본다.
+        let previousPage = progress.lastReadDate == nil
+            ? previousBook.userSettings.startPage - 1
+            : progress.lastReadPage
+        // 붙여넣기로 들어온 음수도 저장되므로, 0으로 올려 뺄셈이 넘치지 않게 한다.
+        let pagesAdvanced = max(pagesRead, 0) - max(previousPage, 0)
+        analyticsLogger.log(.readingRecorded(pagesAdvanced: max(pagesAdvanced, 0)))
     }
 
     private func handleDateExtension(

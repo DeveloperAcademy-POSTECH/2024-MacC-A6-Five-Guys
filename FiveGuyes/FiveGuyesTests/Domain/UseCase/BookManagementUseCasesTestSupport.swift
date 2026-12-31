@@ -82,14 +82,16 @@ struct BookManagementUseCasesTests {
         repo: BookRepo,
         notificationScheduler: any ReadingNotificationScheduling,
         todayProvider: any ReadingDateProviding = ReadingDateProviderStub(todayValue: .distantPast),
-        timeZoneProvider: any ReadingTimeZoneProviding = ReadingTimeZoneProviderStub()
+        timeZoneProvider: any ReadingTimeZoneProviding = ReadingTimeZoneProviderStub(),
+        analyticsLogger: any AnalyticsEventLogging = AnalyticsEventLoggerSpy()
     ) -> DailyReadingUseCase {
         DailyReadingUseCase(
             recordReadingUseCase: RecordReadingUseCase(
                 repo: repo,
                 notificationScheduler: notificationScheduler,
                 scheduleCalculator: ReadingScheduleCalculator(),
-                timeZoneProvider: timeZoneProvider
+                timeZoneProvider: timeZoneProvider,
+                analyticsLogger: analyticsLogger
             ),
             todayProvider: todayProvider
         )
@@ -98,12 +100,14 @@ struct BookManagementUseCasesTests {
     func makeBookCompletionUseCase(
         repo: BookRepo,
         notificationScheduler: any ReadingNotificationScheduling,
-        todayProvider: any ReadingDateProviding = ReadingDateProviderStub(todayValue: .distantPast)
+        todayProvider: any ReadingDateProviding = ReadingDateProviderStub(todayValue: .distantPast),
+        analyticsLogger: any AnalyticsEventLogging = AnalyticsEventLoggerSpy()
     ) -> BookCompletionUseCase {
         BookCompletionUseCase(
             completeBookUseCase: CompleteBookUseCase(
                 repo: repo,
-                notificationScheduler: notificationScheduler
+                notificationScheduler: notificationScheduler,
+                analyticsLogger: analyticsLogger
             ),
             updateCompletionReviewUseCase: UpdateCompletionReviewUseCase(repo: repo),
             todayProvider: todayProvider
@@ -131,14 +135,16 @@ struct BookManagementUseCasesTests {
     func makeBookRegistrationUseCase(
         repo: BookRepo,
         notificationScheduler: any ReadingNotificationScheduling,
-        timeZoneProvider: any ReadingTimeZoneProviding = ReadingTimeZoneProviderStub()
+        timeZoneProvider: any ReadingTimeZoneProviding = ReadingTimeZoneProviderStub(),
+        analyticsLogger: any AnalyticsEventLogging = AnalyticsEventLoggerSpy()
     ) -> BookRegistrationUseCase {
         BookRegistrationUseCase(
             registerBookUseCase: RegisterBookUseCase(
                 repo: repo,
                 notificationScheduler: notificationScheduler,
                 scheduleCalculator: ReadingScheduleCalculator(),
-                timeZoneProvider: timeZoneProvider
+                timeZoneProvider: timeZoneProvider,
+                analyticsLogger: analyticsLogger
             )
         )
     }
@@ -166,6 +172,20 @@ actor NotificationSchedulerSpy: ReadingNotificationScheduling {
 
     func clearCount() -> Int {
         clearRequestsCallCount
+    }
+}
+
+/// 동기 메서드를 여러 실행 문맥에서 부르므로 잠금으로 기록을 보호한다.
+final class AnalyticsEventLoggerSpy: AnalyticsEventLogging, @unchecked Sendable {
+    private let lock = NSLock()
+    private var loggedEvents: [AnalyticsEvent] = []
+
+    var events: [AnalyticsEvent] {
+        lock.withLock { loggedEvents }
+    }
+
+    func log(_ event: AnalyticsEvent) {
+        lock.withLock { loggedEvents.append(event) }
     }
 }
 

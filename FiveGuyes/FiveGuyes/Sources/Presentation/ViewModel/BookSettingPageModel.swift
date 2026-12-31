@@ -20,6 +20,13 @@ final class BookSettingPageModel {
         }
     }
 
+    /// `page`를 보고 있을 때만 다음 페이지로 이동
+    /// 화면이 바뀌는 동안 같은 버튼이 한 번 더 눌려도 다음 단계를 건너뛰지 않습니다.
+    func nextPage(from page: BookSettingsPage) {
+        guard currentPage == page.rawValue else { return }
+        nextPage()
+    }
+
     /// 이전 페이지로 이동
     func previousPage() {
         withAnimation(.easeOut) {

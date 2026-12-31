@@ -132,6 +132,7 @@ struct RegisterBookUseCase {
     let notificationScheduler: any ReadingNotificationScheduling
     let scheduleCalculator: ReadingScheduleCalculator
     let timeZoneProvider: any ReadingTimeZoneProviding
+    let analyticsLogger: any AnalyticsEventLogging
 
     func execute(_ input: RegisterBookInput) async throws -> FGUserBook {
         let initialProgress = try scheduleCalculator.createInitialSchedule(
@@ -148,6 +149,11 @@ struct RegisterBookUseCase {
         )
 
         try await repo.addBook(bookWithSchedule)
+        analyticsLogger.log(.bookRegistered(
+            isbn13: input.bookMetaData.isbn13,
+            plannedPages: input.userSettings.targetEndPage - input.userSettings.startPage + 1,
+            plannedDays: initialProgress.dailyReadingRecords.count
+        ))
         await notificationScheduler.setupAllNotifications(bookWithSchedule)
 
         return bookWithSchedule
