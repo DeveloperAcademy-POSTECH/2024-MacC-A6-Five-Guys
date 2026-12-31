@@ -154,6 +154,7 @@ final class ReadingLibraryUseCaseStub: ReadingLibraryUsing {
     var fetchLibrarySnapshotCallCount = 0
     var deleteBookCallCount = 0
     var rescheduleOnAppOpenCallCount = 0
+    var rescheduledBookIDs: [UUID] = []
 
     init(
         readingBooks: [FGUserBook] = [.dummy],
@@ -181,6 +182,7 @@ final class ReadingLibraryUseCaseStub: ReadingLibraryUsing {
 
     func rescheduleOnAppOpen(bookId: UUID) async throws {
         rescheduleOnAppOpenCallCount += 1
+        rescheduledBookIDs.append(bookId)
         if let rescheduleOnAppOpenError { throw rescheduleOnAppOpenError }
     }
 

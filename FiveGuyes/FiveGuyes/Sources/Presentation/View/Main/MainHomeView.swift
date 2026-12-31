@@ -377,6 +377,9 @@ struct MainHomeView: View {
     }
 
     private func pushUnfinishReading(for overdueBooks: [FGUserBook]) {
+        // 다시 읽는 동안 다른 화면이 열렸으면 그 위에 쌓지 않는다. 홈으로 돌아오면 `.task`가 다시 띄운다.
+        guard navigationCoordinator.paths.isEmpty else { return }
+
         for book in overdueBooks {
             navigationCoordinator.push(
                 .unfinishReading(book: book),

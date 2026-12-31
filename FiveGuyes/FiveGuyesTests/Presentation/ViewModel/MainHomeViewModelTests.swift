@@ -104,7 +104,7 @@ struct MainHomeViewModelTests {
 
         #expect(overdueBooks?.isEmpty == true)
         #expect(viewModel.readingBooks.map(\.id) == [nextDayBook.id])
-        #expect(readingLibraryUseCase.rescheduleOnAppOpenCallCount == 1)
+        #expect(readingLibraryUseCase.rescheduledBookIDs == [nextDayBook.id])
         #expect(homeNotificationUseCase.setupNotificationsBookIDs == [nextDayBook.id])
     }
 
