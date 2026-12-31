@@ -157,6 +157,8 @@ struct MainHomeView: View {
         .onChange(of: scenePhase) { _, newPhase in
             switch newPhase {
             case .background:
+                // 돌아와서 다시 읽는 동안 그 책이 삭제되지 않게 삭제 확인창을 닫아 둔다.
+                showReadingBookAlert = false
                 viewModel.noteAppEnteredBackground()
             case .active:
                 Task {

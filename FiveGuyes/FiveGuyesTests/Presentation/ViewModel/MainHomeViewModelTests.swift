@@ -86,7 +86,7 @@ struct MainHomeViewModelTests {
     }
 
     @Test("MainHomeViewModel: 백그라운드에서 돌아오면 책과 오늘 분량, 알림을 다시 맞춘다")
-    func mainHome_refreshAfterReturningToForeground_reloads() async {
+    func mainHome_d2_refreshAfterReturningToForeground_reloads() async {
         let book = makeBook()
         let readingLibraryUseCase = ReadingLibraryUseCaseStub(readingBooks: [book], completedBooks: [])
         let homeNotificationUseCase = HomeNotificationUseCaseStub()
