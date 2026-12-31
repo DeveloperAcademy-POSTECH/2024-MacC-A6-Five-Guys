@@ -137,10 +137,16 @@ struct FGReadingProgress: Hashable {
     /// - Parameters:
     ///   - date: 하루 경계를 적용한 오늘(`ReadingDateProviding.today()`). 실제 시각보다 `boundaryStartHour`시간 이르다.
     ///   - boundaryStartHour: 하루 경계 시작 시각 (기본값은 새벽 4시).
-    func readingState(on date: Date, boundaryStartHour: Int = 4) -> TodayReadingState {
+    ///   - calendar: 실제 날짜와 독서일을 비교할 달력.
+    func readingState(
+        on date: Date,
+        boundaryStartHour: Int = 4,
+        calendar: Calendar = .app
+    ) -> TodayReadingState {
         if let record = getDailyReadingRecord(for: date) {
-            // 실제 시각 00:00부터 경계 전까지는 경계를 적용한 시각으로 전날의 마지막 `boundaryStartHour`시간이다.
-            let isMidnightWindow = date.isInHourRange(start: 24 - boundaryStartHour, end: 24)
+            // 뺀 시간을 되돌린 실제 날짜가 독서일과 다르면, 지금 기록해도 어제의 하루로 들어간다.
+            let actualDate = calendar.date(byAdding: .hour, value: boundaryStartHour, to: date) ?? date
+            let isMidnightWindow = !calendar.isDate(actualDate, inSameDayAs: date)
             if record.pagesRead == record.targetPages {
                 return .completed
             } else if isMidnightWindow {

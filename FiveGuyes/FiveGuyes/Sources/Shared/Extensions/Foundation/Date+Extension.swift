@@ -59,14 +59,6 @@ extension Date {
 }
 
 extension Date {
-    /// 현재 날짜가 특정 시간 범위에 포함되어 있는지 확인하는 메서드
-    func isInHourRange(start: Int, end: Int, calendar: Calendar = Calendar.app) -> Bool {
-        let hour = calendar.component(.hour, from: self)
-        return hour >= start && hour < end
-    }
-}
-
-extension Date {
     /// 시간 부분을 버리기
     var onlyDate: Date {
         let component = Calendar.app.dateComponents([.year, .month, .day], from: self)
