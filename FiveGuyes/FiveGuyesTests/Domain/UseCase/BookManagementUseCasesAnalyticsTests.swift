@@ -113,6 +113,28 @@ extension BookManagementUseCasesTests {
         ])
     }
 
+    @Test("완독 상태를 저장한 뒤 설정 저장이 실패해 다시 완독 처리해도 이벤트는 한 번만 남는다")
+    func completeBook_settingsUpdateFailsOnce_logsOnce() async throws {
+        let book = makeBook(lastReadPage: 300)
+        let repo = SettingsUpdateFailingOnceRepo(book: book)
+        let logger = AnalyticsEventLoggerSpy()
+        let useCase = makeBookCompletionUseCase(
+            repo: repo,
+            notificationScheduler: NotificationSchedulerSpy(),
+            todayProvider: ReadingDateProviderStub(todayValue: makeDate("2025-01-20")),
+            analyticsLogger: logger
+        )
+
+        await #expect(throws: RepoError.self) {
+            try await useCase.completeBook(id: book.id, review: "")
+        }
+        try await useCase.completeBook(id: book.id, review: "")
+
+        #expect(logger.events == [
+            .bookCompleted(isbn13: "9781234567890", type: .finished, plannedPages: 300, readingDays: 1)
+        ])
+    }
+
     /// 1월 1일에 `lastReadPage`까지 읽은 300쪽 책을 만든다. 0이면 아직 읽지 않은 책이다.
     private func makeBook(lastReadPage: Int) -> FGUserBook {
         var book = createTestBook(totalPages: 300)
@@ -130,5 +152,34 @@ extension BookManagementUseCasesTests {
             lastReadPage: lastReadPage
         )
         return book
+    }
+}
+
+/// 첫 번째 `updateSettings`만 실패하는 저장소.
+private actor SettingsUpdateFailingOnceRepo: BookRepo {
+    private var book: FGUserBook
+    private var hasFailed = false
+
+    init(book: FGUserBook) {
+        self.book = book
+    }
+
+    func fetchBook(by id: UUID) async throws -> FGUserBook { book }
+    func addBook(_ book: FGUserBook) async throws {}
+    func updateBook(_ book: FGUserBook) async throws {}
+    func deleteBook(by id: UUID) async throws {}
+    func getCompletedBooks() async throws -> [FGUserBook] { [] }
+    func getReadingBooks() async throws -> [FGUserBook] { [] }
+
+    func updateSettings(bookId: UUID, settings: FGUserSetting) async throws {
+        guard hasFailed else {
+            hasFailed = true
+            throw RepoError.updateFailed
+        }
+        book.userSettings = settings
+    }
+
+    func updateCompletionStatus(bookId: UUID, status: FGCompletionStatus) async throws {
+        book.completionStatus = status
     }
 }

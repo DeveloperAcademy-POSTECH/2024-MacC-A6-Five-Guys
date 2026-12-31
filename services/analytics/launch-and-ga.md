@@ -25,13 +25,13 @@
 
 ### 완료 이벤트
 
-저장에 성공한 뒤 UseCase가 `AnalyticsEventLogging`으로 남긴다. 저장에 실패하거나 거절된 입력은 남기지 않는다.
+저장에 성공한 뒤 UseCase가 `AnalyticsEventLogging`으로 남긴다. 저장에 실패하거나 거절된 입력은 남기지 않는다. `book_complete`는 완독 상태가 저장되면 남긴다. 이어지는 종료일 저장이 실패해도 완독으로 센다.
 
 | 이벤트 | 남기는 때 | 매개변수 |
 |---|---|---|
 | `book_register` | 책을 등록했다 | `isbn13`, `planned_pages` 읽기로 한 쪽수, `planned_days` 읽기로 한 날수(쉬는 날 제외) |
 | `reading_record` | 오늘 읽은 쪽을 저장했다. 같은 날 고쳐도 매번 남긴다 | `pages_advanced` 직전 기록보다 더 읽은 쪽수. 낮춰 고치면 0 |
-| `book_complete` | 읽던 책을 완독 처리했다. 책마다 한 번 | `isbn13`, `completion_type` 마지막 쪽까지 읽었으면 `finished`, 아니면 `ended_early`. `planned_pages` 읽기로 한 쪽수. `reading_days` 읽은 날수 |
+| `book_complete` | 읽던 책을 완독 처리했다. 책마다 한 번 | `isbn13`, `completion_type` 마지막 쪽까지 읽었으면 `finished`, 아니면 `ended_early`. `planned_pages` 완독할 때의 계획 쪽수(등록 뒤 목표를 바꾸면 `book_register`와 다르다). `reading_days` 읽은 쪽이 기록된 날수(완독 축하 화면의 날수와 같은 기준. 전날과 같은 쪽을 기록한 날도 센다) |
 
 - 이벤트 정의는 `Domain/Service/AnalyticsEventLogging.swift`, GA 이름과 매개변수 변환은 `Platform/Analytics/FirebaseAnalyticsEventLogger.swift`에 있다.
 - 책은 `isbn13`으로만 구분한다. ISBN이 없는 책이면 이 매개변수를 넣지 않는다. 책 제목, 저자, 검색어, 소감은 보내지 않는다.

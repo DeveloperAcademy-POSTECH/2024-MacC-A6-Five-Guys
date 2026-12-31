@@ -105,8 +105,9 @@ struct CompleteBookUseCase {
         )
         
         try await repo.updateCompletionStatus(bookId: id, status: updatedStatus)
-        try await repo.updateSettings(bookId: id, settings: updatedSettings)
+        // 완독 상태가 저장되면 다시 시도해도 이미 완독한 책이 되므로, 설정 저장보다 먼저 남긴다.
         logCompletionIfNeeded(previousBook: currentBook)
+        try await repo.updateSettings(bookId: id, settings: updatedSettings)
         await notificationScheduler.clearRequests()
     }
 
