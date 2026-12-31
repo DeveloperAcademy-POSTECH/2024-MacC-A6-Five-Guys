@@ -22,6 +22,7 @@ struct MainHomeView: View {
     @State private var viewModel: MainHomeViewModel
     @State private var topSafeAreaInset: CGFloat = 0
     @State private var showReadingBookAlert = false
+    @State private var showCompletedBookAlert = false
     @State private var isHomeVisible = false
 
     @State private var activeBookID: UUID?
@@ -44,6 +45,12 @@ struct MainHomeView: View {
             return readingBooks[selectedBookIndex]
         }
         return nil
+    }
+
+    /// 홈이 가려져 있거나 삭제를 확인하는 중에는 iCloud에서 받은 변경으로 목록을 바꾸지 않는다.
+    private var libraryRevisionToLoad: Int? {
+        guard isHomeVisible, !showReadingBookAlert, !showCompletedBookAlert else { return nil }
+        return viewModel.pendingLibraryRevision
     }
 
     private var homeState: HomeState {
@@ -94,9 +101,9 @@ struct MainHomeView: View {
                                     .alertFontStyle(.caption1),
                                 primaryButton: .cancel(Text("취소하기")),
                                 secondaryButton: .destructive(Text("삭제")) {
-                                    if let selectedBookIndex {
+                                    if let selectedBook, let selectedBookIndex {
                                         Task {
-                                            await deleteBook(at: selectedBookIndex)
+                                            await deleteBook(id: selectedBook.id, at: selectedBookIndex)
                                         }
                                     }
                                 }
@@ -125,6 +132,7 @@ struct MainHomeView: View {
                 .padding(.horizontal, 20)
 
                 CompletedBooksView(
+                    showCompletionAlert: $showCompletedBookAlert,
                     completedBooks: completedBooks,
                     onDeleteBook: { id in
                         await viewModel.deleteBook(id: id)
@@ -170,6 +178,14 @@ struct MainHomeView: View {
         }
         .task {
             await initializeHomeData()
+        }
+        .task {
+            await viewModel.observeCloudBackup()
+        }
+        .task(id: libraryRevisionToLoad) {
+            guard libraryRevisionToLoad != nil else { return }
+            await viewModel.refreshAfterCloudChange()
+            restoreBookSelection()
         }
     }
 
@@ -232,7 +248,7 @@ struct MainHomeView: View {
                 EmptyReadingBooksView(state: .hasCompleted)
                     .padding(.horizontal, 24)
             case .noCompletedNoReading:
-                EmptyReadingBooksView(state: .noCompleted)
+                EmptyReadingBooksView(state: viewModel.isRestoringFromCloud ? .restoring : .noCompleted)
                     .padding(.horizontal, 24)
             }
         }
@@ -342,11 +358,8 @@ struct MainHomeView: View {
     }
 
     @MainActor
-    private func deleteBook(at index: Int) async {
-        guard index < readingBooks.count else { return }
-
-        let bookToDelete = readingBooks[index]
-        let deleted = await viewModel.deleteBook(id: bookToDelete.id)
+    private func deleteBook(id: UUID, at index: Int) async {
+        let deleted = await viewModel.deleteBook(id: id)
         guard deleted else { return }
 
         if readingBooks.isEmpty {
@@ -398,6 +411,15 @@ struct MainHomeView: View {
         ) else { return }
 
         pushUnfinishReading(for: overdueBooks)
+    }
+
+    /// 목록이 바뀌어도 보고 있던 책을 계속 보여 준다. 그 책이 없어졌으면 첫 책을 보여 준다.
+    private func restoreBookSelection() {
+        if let index = readingBooks.firstIndex(where: { $0.id == activeBookID }) {
+            selectedBookIndex = index
+        } else {
+            initializeActiveBookID()
+        }
     }
 
     private func initializeActiveBookID() {

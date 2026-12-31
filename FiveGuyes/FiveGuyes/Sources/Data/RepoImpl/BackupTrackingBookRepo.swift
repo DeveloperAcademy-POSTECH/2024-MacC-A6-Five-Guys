@@ -1,0 +1,68 @@
+//
+//  BackupTrackingBookRepo.swift
+//  FiveGuyes
+//
+//  Created by zaehorang on 1/1/27.
+//
+
+import Foundation
+
+/// 책을 바꾸는 모든 저장을 백업에 알리는 `BookRepo`. 저장은 `base`가 하고, 성공한 변경만 알린다.
+@MainActor
+final class BackupTrackingBookRepo: BookRepo {
+    private let base: any BookRepo
+    private let tracker: any BookChangeTracking
+
+    init(base: any BookRepo, tracker: any BookChangeTracking) {
+        self.base = base
+        self.tracker = tracker
+    }
+
+    func fetchBook(by id: UUID) async throws -> FGUserBook {
+        try await base.fetchBook(by: id)
+    }
+
+    func getCompletedBooks() async throws -> [FGUserBook] {
+        try await base.getCompletedBooks()
+    }
+
+    func getReadingBooks() async throws -> [FGUserBook] {
+        try await base.getReadingBooks()
+    }
+
+    func addBook(_ book: FGUserBook) async throws {
+        try await base.addBook(book)
+        tracker.bookWasAdded(book)
+    }
+
+    func updateBook(_ book: FGUserBook) async throws {
+        try await base.updateBook(book)
+        tracker.bookWasUpdated(book)
+    }
+
+    func deleteBook(by id: UUID) async throws {
+        tracker.bookWillBeDeleted(id: id)
+        do {
+            try await base.deleteBook(by: id)
+        } catch {
+            tracker.bookDeletionFailed(id: id)
+            throw error
+        }
+    }
+
+    func updateSettings(bookId: UUID, settings: FGUserSetting) async throws {
+        try await base.updateSettings(bookId: bookId, settings: settings)
+        await trackStoredBook(id: bookId)
+    }
+
+    func updateCompletionStatus(bookId: UUID, status: FGCompletionStatus) async throws {
+        try await base.updateCompletionStatus(bookId: bookId, status: status)
+        await trackStoredBook(id: bookId)
+    }
+
+    /// 다시 읽지 못해도 저장은 끝났으므로 오류로 올리지 않는다. 놓친 변경은 다음 실행 때 백업이 찾아낸다.
+    private func trackStoredBook(id: UUID) async {
+        guard let book = try? await base.fetchBook(by: id) else { return }
+        tracker.bookWasUpdated(book)
+    }
+}

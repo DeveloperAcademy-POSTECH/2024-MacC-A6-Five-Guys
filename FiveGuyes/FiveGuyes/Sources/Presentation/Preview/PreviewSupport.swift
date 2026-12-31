@@ -12,7 +12,7 @@ import SwiftData
 @MainActor
 enum PreviewSupport {
     static func makeDependencies() -> AppDependencies {
-        let config = ModelConfiguration(isStoredInMemoryOnly: true)
+        let config = ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         do {
             let container = try ModelContainer(
                 for: UserBookSchemaV2.UserBookV2.self,
@@ -249,6 +249,29 @@ struct PreviewNotificationSettingsStore: NotificationSettingsStoring {
     func fetchNotificationReminderTime() -> (hour: Int, minute: Int) {
         (reminderHour, reminderMinute)
     }
+}
+
+/// 백업을 마친 상태를 보여 준다. 실제 iCloud는 부르지 않는다.
+@MainActor
+final class PreviewCloudBackup: CloudBackupManaging {
+    private(set) var status = CloudBackupStatus(
+        isSupported: true,
+        isEnabled: true,
+        lastBackupDate: Date(),
+        problem: nil,
+        isRestoring: false,
+        libraryRevision: 0
+    )
+
+    func statusUpdates() -> AsyncStream<CloudBackupStatus> {
+        AsyncStream { $0.yield(status) }
+    }
+
+    func setEnabled(_ isEnabled: Bool) {
+        status.isEnabled = isEnabled
+    }
+
+    func refresh() async {}
 }
 
 #endif

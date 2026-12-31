@@ -479,3 +479,22 @@ final class NotificationSettingsStoreStub: NotificationSettingsStoring, @uncheck
         (storedReminderHour, storedReminderMinute)
     }
 }
+
+/// `statusUpdates()`는 지금 상태를 한 번 내보내고 끝난다.
+@MainActor
+final class CloudBackupUseCaseStub: CloudBackupUsing {
+    var status = CloudBackupStatus.unsupported
+
+    func statusUpdates() -> AsyncStream<CloudBackupStatus> {
+        AsyncStream { continuation in
+            continuation.yield(status)
+            continuation.finish()
+        }
+    }
+
+    func setEnabled(_ isEnabled: Bool) {
+        status.isEnabled = isEnabled
+    }
+
+    func refresh() async {}
+}

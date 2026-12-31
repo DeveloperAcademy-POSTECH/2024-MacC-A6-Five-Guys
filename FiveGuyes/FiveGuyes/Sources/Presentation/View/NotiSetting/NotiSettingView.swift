@@ -12,8 +12,14 @@ struct NotiSettingView: View {
 
     @State private var viewModel: NotiSettingViewModel
     let userBook: FGUserBook?
+    private let cloudBackupViewModel: CloudBackupSettingViewModel
 
-    init(userBook: FGUserBook?, viewModel: NotiSettingViewModel) {
+    init(
+        userBook: FGUserBook?,
+        viewModel: NotiSettingViewModel,
+        cloudBackupViewModel: CloudBackupSettingViewModel
+    ) {
+        self.cloudBackupViewModel = cloudBackupViewModel
         self.userBook = userBook
         self._viewModel = State(initialValue: viewModel)
     }
@@ -37,29 +43,32 @@ struct NotiSettingView: View {
             Color.Fills.white // 배경색 지정
                 .ignoresSafeArea()
 
-            VStack(alignment: .leading, spacing: .zero) {
-                if viewModel.isSystemNotificationBannerVisible {
-                    notificationDisabledView
+            ScrollView {
+                VStack(alignment: .leading, spacing: .zero) {
+                    if viewModel.isSystemNotificationBannerVisible {
+                        notificationDisabledView
+                    }
+
+                    toggleSection
+
+                    dividerLine
+                        .padding(.top, 12)
+
+                    timePickerSection
+                        .padding(.top, 16)
+
+                    if viewModel.isReminderTimePickerVisible {
+                        timePicker
+                    }
+
+                    CloudBackupSettingSection(viewModel: cloudBackupViewModel)
                 }
-
-                toggleSection
-
-                dividerLine
-                    .padding(.top, 12)
-
-                timePickerSection
-                    .padding(.top, 16)
-
-                if viewModel.isReminderTimePickerVisible {
-                    timePicker
-                }
-
-                Spacer()
+                .padding(.horizontal, 20)
+                .padding(.top, 10)
             }
+            .scrollBounceBehavior(.basedOnSize)
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 10)
-        .navigationTitle("알림 설정")
+        .navigationTitle("설정")
         .customNavigationBackButton()
         .task {
             await viewModel.handleScreenEntry()
@@ -190,7 +199,8 @@ struct NotiSettingView: View {
     NavigationStack {
         NotiSettingView(
             userBook: PreviewSupport.sampleReadingBook,
-            viewModel: makeNotiSettingPreviewViewModel()
+            viewModel: makeNotiSettingPreviewViewModel(),
+            cloudBackupViewModel: makeCloudBackupPreviewViewModel()
         )
     }
     .environment(PreviewSupport.makeCoordinator())
@@ -200,7 +210,8 @@ struct NotiSettingView: View {
     NavigationStack {
         NotiSettingView(
             userBook: PreviewSupport.sampleReadingBook,
-            viewModel: makeNotiSettingPreviewViewModel(systemAuthorizationStatus: .denied)
+            viewModel: makeNotiSettingPreviewViewModel(systemAuthorizationStatus: .denied),
+            cloudBackupViewModel: makeCloudBackupPreviewViewModel()
         )
     }
     .environment(PreviewSupport.makeCoordinator())
@@ -213,7 +224,8 @@ struct NotiSettingView: View {
             viewModel: makeNotiSettingPreviewViewModel(
                 isNotificationDisabled: true,
                 isReminderTimePickerVisible: true
-            )
+            ),
+            cloudBackupViewModel: makeCloudBackupPreviewViewModel()
         )
     }
     .environment(PreviewSupport.makeCoordinator())
@@ -248,5 +260,12 @@ private func makeNotiSettingPreviewViewModel(
     viewModel.loadPersistedSettings()
     viewModel.isReminderTimePickerVisible = isReminderTimePickerVisible
     return viewModel
+}
+
+@MainActor
+private func makeCloudBackupPreviewViewModel() -> CloudBackupSettingViewModel {
+    CloudBackupSettingViewModel(
+        cloudBackupUseCase: CloudBackupUseCase(cloudBackup: PreviewCloudBackup())
+    )
 }
 #endif

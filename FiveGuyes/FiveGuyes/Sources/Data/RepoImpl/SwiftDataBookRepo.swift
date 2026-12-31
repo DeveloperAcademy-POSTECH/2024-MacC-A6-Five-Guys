@@ -17,7 +17,7 @@ final class SwiftDataBookRepo: BookRepo {
     static let migrationCompletionVersionKey = "readingRecordKeyMigrationV1Completed"
     private static let settingsDateKeyMigrationVersionKey = "settingsDateKeyMigrationV1Completed"
 
-    private let modelContext: ModelContext
+    let modelContext: ModelContext
     private let migrationUserDefaults: UserDefaults
     private let migrationCompletionKey: String
     private let settingsDateKeyMigrationCompletionKey: String
@@ -170,7 +170,7 @@ final class SwiftDataBookRepo: BookRepo {
     }
 
     /// UserBook으로 기존 SwiftData 모델을  업데이트
-    private func updateSwiftDataModel(_ existingBook: SDUserBook, with book: FGUserBook) {
+    func updateSwiftDataModel(_ existingBook: SDUserBook, with book: FGUserBook) {
         existingBook.userSettings = book.userSettings.toUserSettings()
         existingBook.readingProgress = book.readingProgress.toReadingProgress()
         existingBook.completionStatus = book.completionStatus.toCompletionStatus()

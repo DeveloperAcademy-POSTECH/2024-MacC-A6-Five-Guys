@@ -1,0 +1,228 @@
+//
+//  CloudKitBookBackupEngine.swift
+//  FiveGuyes
+//
+//  Created by zaehorang on 1/1/27.
+//
+
+import CloudKit
+import OSLog
+
+/// `CKSyncEngine`으로 개인 DB의 전용 zone에 책을 한 권씩 저장한다. CloudKit 타입은 이 파일 밖으로 나가지 않는다.
+///
+/// Production에 배포한 스키마의 필드는 지우거나 바꿀 수 없으므로, 책 정보가 늘어도 필드를 더하지 않고 `payload` 안에 넣는다.
+@MainActor
+final class CloudKitBookBackupEngine: BookBackupEngine {
+    private enum Field {
+        static let payload = "payload"
+        static let payloadVersion = "payloadVersion"
+        static let modifiedAt = "modifiedAt"
+    }
+
+    private static let recordType = "BookBackup"
+    private static let zoneID = CKRecordZone.ID(zoneName: "Books")
+    private static let containerInfoKey = "ICLOUD_BACKUP_CONTAINER"
+
+    private let container: CKContainer
+    private let logger = Logger(subsystem: "FiveGuyes", category: "CloudBackup")
+    private var engine: CKSyncEngine?
+    private weak var handler: (any BookBackupEngineHandling)?
+
+    /// iCloud 권한 없이 서명한 앱에서 `CKContainer`를 만들면 앱이 종료된다.
+    /// 그런 빌드는 Info.plist의 컨테이너 이름이 비어 있으므로 nil을 돌려준다(`handbook/where/setup.md`).
+    init?(bundle: Bundle) {
+        guard let identifier = bundle.object(forInfoDictionaryKey: Self.containerInfoKey) as? String,
+              !identifier.isEmpty else {
+            return nil
+        }
+        container = CKContainer(identifier: identifier)
+    }
+
+    func start(state: Data?, handler: any BookBackupEngineHandling) {
+        self.handler = handler
+        let serialization = state.flatMap {
+            try? JSONDecoder().decode(CKSyncEngine.State.Serialization.self, from: $0)
+        }
+        engine = CKSyncEngine(
+            CKSyncEngine.Configuration(
+                database: container.privateCloudDatabase,
+                stateSerialization: serialization,
+                delegate: self
+            )
+        )
+    }
+
+    func stop() {
+        let stoppedEngine = engine
+        engine = nil
+        Task { await stoppedEngine?.cancelOperations() }
+    }
+
+    func createZone() {
+        engine?.state.add(pendingDatabaseChanges: [.saveZone(CKRecordZone(zoneID: Self.zoneID))])
+    }
+
+    func enqueue(saving: [UUID], deleting: [UUID]) {
+        let changes: [CKSyncEngine.PendingRecordZoneChange] =
+            saving.map { .saveRecord(Self.recordID(for: $0)) } + deleting.map { .deleteRecord(Self.recordID(for: $0)) }
+        guard !changes.isEmpty else { return }
+        engine?.state.add(pendingRecordZoneChanges: changes)
+    }
+
+    func fetchChanges() async throws {
+        try await engine?.fetchChanges()
+    }
+
+    func isAccountAvailable() async -> Bool {
+        switch try? await container.accountStatus() {
+        case .noAccount, .restricted:
+            return false
+        default:
+            // 잠시 확인하지 못한 상태는 로그아웃으로 안내하지 않는다.
+            return true
+        }
+    }
+
+    // MARK: - Records
+
+    private static func recordID(for bookID: UUID) -> CKRecord.ID {
+        CKRecord.ID(recordName: bookID.uuidString, zoneID: zoneID)
+    }
+
+    private static func makeCKRecord(from record: BookBackupRecord) -> CKRecord {
+        let ckRecord = record.systemFields.flatMap(decodeSystemFields)
+            ?? CKRecord(recordType: recordType, recordID: recordID(for: record.bookID))
+        ckRecord[Field.payload] = record.payload
+        ckRecord[Field.payloadVersion] = record.payloadVersion
+        ckRecord[Field.modifiedAt] = record.modifiedAt
+        return ckRecord
+    }
+
+    private static func makeRecord(from ckRecord: CKRecord) -> BookBackupRecord? {
+        guard ckRecord.recordType == recordType, ckRecord.recordID.zoneID.zoneName == zoneID.zoneName,
+              let bookID = UUID(uuidString: ckRecord.recordID.recordName) else {
+            return nil
+        }
+        return BookBackupRecord(
+            bookID: bookID,
+            payload: ckRecord[Field.payload] as? Data ?? Data(),
+            payloadVersion: ckRecord[Field.payloadVersion] as? Int ?? BookBackupPayload.currentVersion,
+            modifiedAt: ckRecord[Field.modifiedAt] as? Date,
+            systemFields: encodeSystemFields(of: ckRecord),
+            savedAt: ckRecord.modificationDate
+        )
+    }
+
+    private static func encodeSystemFields(of record: CKRecord) -> Data {
+        let archiver = NSKeyedArchiver(requiringSecureCoding: true)
+        record.encodeSystemFields(with: archiver)
+        return archiver.encodedData
+    }
+
+    private static func decodeSystemFields(_ data: Data) -> CKRecord? {
+        guard let unarchiver = try? NSKeyedUnarchiver(forReadingFrom: data) else { return nil }
+        return CKRecord(coder: unarchiver)
+    }
+
+    private static func makeFailure(from error: CKError) -> BookBackupEngineEvent.SaveFailure {
+        switch error.code {
+        case .serverRecordChanged:
+            return error.serverRecord.flatMap(makeRecord).map { .conflict($0) } ?? .other
+        case .unknownItem:
+            return .recordMissing
+        case .zoneNotFound:
+            return .zoneMissing
+        case .userDeletedZone:
+            return .zonePurged
+        case .quotaExceeded:
+            return .storageFull
+        default:
+            return .other
+        }
+    }
+}
+
+extension CloudKitBookBackupEngine: CKSyncEngineDelegate {
+    func handleEvent(_ event: CKSyncEngine.Event, syncEngine: CKSyncEngine) async {
+        // 백업을 껐다 켜면 예전 엔진의 이벤트가 늦게 올 수 있다.
+        guard syncEngine === engine else { return }
+
+        switch event {
+        case .stateUpdate(let update):
+            guard let state = try? JSONEncoder().encode(update.stateSerialization) else { return }
+            handler?.handle(.stateUpdated(state))
+        case .accountChange(let change):
+            switch change.changeType {
+            case .signIn, .switchAccounts:
+                handler?.handle(.accountChanged)
+            case .signOut:
+                handler?.handle(.signedOut)
+            @unknown default:
+                break
+            }
+        case .fetchedDatabaseChanges(let changes):
+            guard let deletion = changes.deletions.first(where: { $0.zoneID.zoneName == Self.zoneID.zoneName }) else { return }
+            handler?.handle(.zoneDeleted(isPurged: deletion.reason == .purged))
+        case .fetchedRecordZoneChanges(let changes):
+            handler?.handle(
+                .fetched(
+                    records: changes.modifications.compactMap { Self.makeRecord(from: $0.record) },
+                    deletedIDs: changes.deletions
+                        .filter { $0.recordType == Self.recordType }
+                        .compactMap { UUID(uuidString: $0.recordID.recordName) }
+                )
+            )
+        case .sentDatabaseChanges(let sent):
+            guard let failure = sent.failedZoneSaves.first else { return }
+            logger.error("Failed to create zone: \(failure.error.code.rawValue)")
+            handler?.handle(.zoneSaveFailed(isStorageFull: failure.error.code == .quotaExceeded))
+        case .sentRecordZoneChanges(let sent):
+            handleSent(sent)
+        default:
+            break
+        }
+    }
+
+    private func handleSent(_ sent: CKSyncEngine.Event.SentRecordZoneChanges) {
+        var failures: [UUID: BookBackupEngineEvent.SaveFailure] = [:]
+        for failure in sent.failedRecordSaves {
+            logger.error("Failed to save record: \(failure.error.code.rawValue)")
+            guard let id = UUID(uuidString: failure.record.recordID.recordName) else { continue }
+            failures[id] = Self.makeFailure(from: failure.error)
+        }
+
+        // 이미 없는 책을 지우려 했다면 지운 것과 같다.
+        let missingIDs = sent.failedRecordDeletes.compactMap { recordID, error in
+            [.unknownItem, .zoneNotFound, .userDeletedZone].contains(error.code) ? recordID : nil
+        }
+        handler?.handle(
+            .sent(
+                saved: sent.savedRecords.compactMap(Self.makeRecord),
+                deletedIDs: (sent.deletedRecordIDs + missingIDs).compactMap { UUID(uuidString: $0.recordName) },
+                failures: failures
+            )
+        )
+    }
+
+    func nextRecordZoneChangeBatch(
+        _ context: CKSyncEngine.SendChangesContext,
+        syncEngine: CKSyncEngine
+    ) async -> CKSyncEngine.RecordZoneChangeBatch? {
+        guard syncEngine === engine else { return nil }
+
+        let scope = context.options.scope
+        let changes = syncEngine.state.pendingRecordZoneChanges.filter { scope.contains($0) }
+        return await CKSyncEngine.RecordZoneChangeBatch(pendingChanges: changes) { recordID in
+            await self.recordToSave(recordID, syncEngine: syncEngine)
+        }
+    }
+
+    private func recordToSave(_ recordID: CKRecord.ID, syncEngine: CKSyncEngine) -> CKRecord? {
+        guard let bookID = UUID(uuidString: recordID.recordName),
+              let record = handler?.recordToSave(id: bookID) else {
+            syncEngine.state.remove(pendingRecordZoneChanges: [.saveRecord(recordID)])
+            return nil
+        }
+        return Self.makeCKRecord(from: record)
+    }
+}

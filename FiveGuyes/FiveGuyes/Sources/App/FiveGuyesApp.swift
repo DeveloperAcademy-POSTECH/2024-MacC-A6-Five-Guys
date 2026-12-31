@@ -21,13 +21,21 @@ struct FiveGuyesApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var delegate
 
     var container: ModelContainer
+    @Environment(\.scenePhase) private var scenePhase
     @State private var dependencies: AppDependencies
 
     init() {
         do {
-            let modelContainer = try ModelContainer(for: SDUserBook.self)
+            // 기본값이면 iCloud 권한이 있는 앱에서 SwiftData가 저장소를 직접 동기화하려다 앱이 종료된다.
+            let modelContainer = try ModelContainer(
+                for: SDUserBook.self,
+                configurations: ModelConfiguration(cloudKitDatabase: .none)
+            )
             self.container = modelContainer
-            _dependencies = State(initialValue: AppDependencies(modelContainer: modelContainer))
+            _dependencies = State(initialValue: AppDependencies(
+                modelContainer: modelContainer,
+                cloudBackupEngine: Self.makeCloudBackupEngine()
+            ))
         } catch {
             fatalError("Failed to initialize model container.")
         }
@@ -39,6 +47,15 @@ struct FiveGuyesApp: App {
                 .environment(dependencies)
                 .modelContainer(container)
         }
+        .onChange(of: scenePhase) { _, newPhase in
+            guard newPhase == .active else { return }
+            Task { await dependencies.cloudBackupUseCase.refresh() }
+        }
+    }
+
+    private static func makeCloudBackupEngine() -> (any BookBackupEngine)? {
+        guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return nil }
+        return CloudKitBookBackupEngine(bundle: .main)
     }
 }
 

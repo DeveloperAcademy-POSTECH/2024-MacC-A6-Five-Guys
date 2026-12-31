@@ -40,6 +40,7 @@ FiveGuyes(한입독서)는 iOS SwiftUI 앱이다. `FiveGuyes/FiveGuyes.xcodeproj
 | 고칠 위치 정하기, 새 타입의 위치, layer 경계, View·ViewModel 구조 | `services/_common/architecture.md` |
 | 날짜·시간 값의 종류와 처리 방식 | `services/_common/dates.md` |
 | 알림 동작 | `services/notification/spec.md` |
+| iCloud 백업, 복원, 기기 간 충돌 | `services/icloud-backup/spec.md` |
 | 도서 검색, 페이지 자동 채움 | `services/book-search/spec.md` |
 | 도서 검색 외부 API(카카오·국립중앙도서관) 연동 | `services/book-search/sources.md` |
 | HTTP 호출, API 키 읽기 (`FGNetwork` 패키지) | `services/network/module.md` |

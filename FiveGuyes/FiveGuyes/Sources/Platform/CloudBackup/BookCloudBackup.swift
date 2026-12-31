@@ -1,0 +1,447 @@
+//
+//  BookCloudBackup.swift
+//  FiveGuyes
+//
+//  Created by zaehorang on 1/1/27.
+//
+
+import Foundation
+import OSLog
+
+/// 책을 사용자의 iCloud에 백업하고 되찾는다. CloudKit을 직접 부르는 일은 `BookBackupEngine`이 맡는다.
+///
+/// 로그에는 책 제목이나 소감을 남기지 않는다.
+@MainActor
+final class BookCloudBackup {
+    private static let restoringTimeLimit: Duration = .seconds(30)
+
+    private let engine: any BookBackupEngine
+    private let repo: any BookBackupRepo
+    private let ledgerStore: any BookBackupLedgerStoring
+    private let settingsStore: any CloudBackupSettingsStoring
+    private let now: () -> Date
+    private let logger = Logger(subsystem: "FiveGuyes", category: "CloudBackup")
+
+    private var ledger: BookBackupLedger
+    private var isLedgerSaveScheduled = false
+    /// 보내는 중인 책의 내용
+    private var sendingFingerprints: [UUID: BookBackupFingerprint] = [:]
+    /// 받은 변경을 저장하지 못했다. 다시 시작할 때까지 가져온 위치를 저장하지 않아 같은 변경을 다시 받는다.
+    private var didFailToApply = false
+    private var hasRetriedZoneCreation = false
+    private var fetchTask: Task<Void, Never>?
+    private var notificationTask: Task<Void, Never>?
+
+    private var isAccountAvailable = true
+    private var isStorageFull = false
+    private var isRestoring = false
+    private var libraryRevision = 0
+    private var lastPublishedStatus: CloudBackupStatus?
+    private var continuations: [UUID: AsyncStream<CloudBackupStatus>.Continuation] = [:]
+
+    /// iCloud에서 받은 변경을 저장한 뒤 부른다.
+    var onLibraryChange: (@MainActor () async -> Void)?
+
+    init(
+        engine: any BookBackupEngine,
+        repo: any BookBackupRepo,
+        ledgerStore: any BookBackupLedgerStoring,
+        settingsStore: any CloudBackupSettingsStoring,
+        now: @escaping () -> Date = Date.init
+    ) {
+        self.engine = engine
+        self.repo = repo
+        self.ledgerStore = ledgerStore
+        self.settingsStore = settingsStore
+        self.now = now
+        self.ledger = ledgerStore.load()
+    }
+
+    /// 화면이 책을 고치기 전에 불러야 한다. 그래야 예전부터 있던 책을 방금 고친 책으로 잘못 적지 않는다.
+    func start() {
+        do {
+            try ledger.reconcile(with: repo.allBooks(), now: now())
+        } catch {
+            logger.error("Failed to reconcile ledger: \(error)")
+        }
+        saveLedger()
+        startEngineIfEnabled()
+    }
+
+    private func startEngineIfEnabled() {
+        guard settingsStore.fetchCloudBackupEnabled() else { return }
+
+        didFailToApply = false
+        engine.start(state: ledger.engineState, handler: self)
+        if ledger.engineState == nil {
+            engine.createZone()
+        }
+        enqueueUnsent()
+    }
+
+    private func enqueueUnsent() {
+        engine.enqueue(saving: ledger.unsentIDs, deleting: Array(ledger.deletedIDs))
+    }
+
+    // MARK: - Ledger
+
+    private func saveLedger() {
+        do {
+            try ledgerStore.save(ledger)
+        } catch {
+            logger.error("Failed to save ledger: \(error)")
+        }
+    }
+
+    /// 책을 한꺼번에 고칠 때 파일을 여러 번 쓰지 않도록 모아서 저장한다.
+    private func scheduleLedgerSave() {
+        guard !isLedgerSaveScheduled else { return }
+        isLedgerSaveScheduled = true
+        Task {
+            isLedgerSaveScheduled = false
+            saveLedger()
+        }
+    }
+
+    // MARK: - Fetch
+
+    private func fetchChanges() async {
+        if let fetchTask {
+            await fetchTask.value
+            return
+        }
+
+        let task = Task {
+            let isInitialFetch = !ledger.hasCompletedInitialFetch
+            if isInitialFetch { setRestoring(true) }
+            let timeLimit = Task {
+                try await Task.sleep(for: Self.restoringTimeLimit)
+                setRestoring(false)
+            }
+
+            do {
+                try await engine.fetchChanges()
+                if !didFailToApply {
+                    ledger.hasCompletedInitialFetch = true
+                    saveLedger()
+                }
+            } catch {
+                logger.error("Failed to fetch changes: \(error)")
+            }
+            timeLimit.cancel()
+            setRestoring(false)
+        }
+        fetchTask = task
+        await task.value
+        fetchTask = nil
+    }
+
+    private func setRestoring(_ isRestoring: Bool) {
+        self.isRestoring = isRestoring
+        publishStatus()
+    }
+
+    // MARK: - Server changes
+
+    private func apply(_ records: [BookBackupRecord], deletedIDs: [UUID]) {
+        do {
+            var ledger = ledger
+            let localBooks = Dictionary(uniqueKeysWithValues: try repo.allBooks().map { ($0.id, $0) })
+            var accepted: [(record: BookBackupRecord, book: FGUserBook)] = []
+
+            for record in records {
+                let localBook = localBooks[record.bookID]
+                guard ledger.resolve(record, hasLocalBook: localBook != nil) == .takeServer else { continue }
+                do {
+                    let payload = try JSONDecoder().decode(BookBackupPayload.self, from: record.payload)
+                    accepted.append((record, try payload.makeBook(id: record.bookID, existing: localBook)))
+                } catch {
+                    logger.error("Skipped unreadable backup")
+                    ledger.replaceUnreadableServerRecord(record)
+                }
+            }
+
+            // 책은 저장한 순서대로 화면에 놓인다. 서버가 주는 순서는 뜻이 없으므로 시작일 순으로 넣는다.
+            let changedBooks = accepted.map(\.book)
+                .filter { localBooks[$0.id] != $0 }
+                .sorted { ($0.userSettings.startDateKey, $0.id.uuidString) < ($1.userSettings.startDateKey, $1.id.uuidString) }
+            let removedIDs = deletedIDs.filter { ledger.acceptServerDeletion(of: $0) && localBooks[$0] != nil }
+
+            var storedBooks = localBooks
+            if !changedBooks.isEmpty || !removedIDs.isEmpty {
+                for book in try repo.applyBackup(saving: changedBooks, deleting: removedIDs) {
+                    storedBooks[book.id] = book
+                }
+            }
+            for (record, book) in accepted {
+                try ledger.acceptServer(record, storedBook: storedBooks[record.bookID] ?? book)
+            }
+
+            ledger.recordBackupDates(of: records)
+            self.ledger = ledger
+            saveLedger()
+            publishStatus()
+            enqueueUnsent()
+            if !changedBooks.isEmpty || !removedIDs.isEmpty {
+                notifyLibraryChange()
+            }
+        } catch {
+            didFailToApply = true
+            logger.error("Failed to apply fetched books: \(error)")
+        }
+    }
+
+    private func notifyLibraryChange() {
+        libraryRevision += 1
+        publishStatus()
+
+        let previousTask = notificationTask
+        notificationTask = Task {
+            await previousTask?.value
+            await onLibraryChange?()
+        }
+    }
+
+    // MARK: - Sent changes
+
+    private func handleSent(
+        saved: [BookBackupRecord],
+        deletedIDs: [UUID],
+        failures: [UUID: BookBackupEngineEvent.SaveFailure]
+    ) {
+        for record in saved {
+            ledger.recordSent(record, sentFingerprint: sendingFingerprints.removeValue(forKey: record.bookID))
+        }
+        deletedIDs.forEach { ledger.recordSentDeletion(of: $0) }
+        ledger.recordBackupDates(of: saved)
+        if !saved.isEmpty || !deletedIDs.isEmpty {
+            isStorageFull = false
+            hasRetriedZoneCreation = false
+        }
+
+        var conflicts: [BookBackupRecord] = []
+        var isZoneMissing = false
+        var isRecordMissing = false
+        for (id, failure) in failures {
+            sendingFingerprints[id] = nil
+            switch failure {
+            case .conflict(let record):
+                conflicts.append(record)
+            case .recordMissing:
+                ledger.recordMissingOnServer(id)
+                isRecordMissing = true
+            case .zoneMissing:
+                isZoneMissing = true
+            case .zonePurged:
+                turnOffAfterPurge()
+                return
+            case .storageFull:
+                isStorageFull = true
+            case .other:
+                // 엔진이 다시 시도하지 않는 오류여도 장부에 남아 있어 앱을 다시 열 때 보낸다.
+                logger.error("Failed to save a book")
+            }
+        }
+
+        saveLedger()
+        publishStatus()
+        if !conflicts.isEmpty {
+            apply(conflicts, deletedIDs: [])
+        }
+        if isZoneMissing, !hasRetriedZoneCreation {
+            hasRetriedZoneCreation = true
+            uploadAllAgain()
+        }
+        if isRecordMissing {
+            enqueueUnsent()
+            Task { await fetchChanges() }
+        }
+    }
+
+    private func uploadAllAgain() {
+        ledger.forgetServerRecords()
+        saveLedger()
+        engine.createZone()
+        enqueueUnsent()
+    }
+
+    /// 사용자가 iCloud 설정에서 백업을 지웠으므로 다시 올리지 않고 백업을 끈다. 기기의 책은 그대로 둔다.
+    private func turnOffAfterPurge() {
+        settingsStore.saveCloudBackupEnabled(false)
+        engine.stop()
+        ledger.forgetServerRecords()
+        ledger.engineState = nil
+        ledger.hasCompletedInitialFetch = false
+        ledger.lastBackupDate = nil
+        saveLedger()
+        publishStatus()
+    }
+
+    // MARK: - Status
+
+    private func publishStatus() {
+        let status = status
+        guard status != lastPublishedStatus else { return }
+        lastPublishedStatus = status
+        continuations.values.forEach { $0.yield(status) }
+    }
+}
+
+extension BookCloudBackup: CloudBackupManaging {
+    var status: CloudBackupStatus {
+        let isEnabled = settingsStore.fetchCloudBackupEnabled()
+        var problem: CloudBackupStatus.Problem?
+        if isEnabled {
+            if !isAccountAvailable {
+                problem = .accountUnavailable
+            } else if isStorageFull {
+                problem = .storageFull
+            }
+        }
+
+        return CloudBackupStatus(
+            isSupported: true,
+            isEnabled: isEnabled,
+            lastBackupDate: ledger.lastBackupDate,
+            problem: problem,
+            isRestoring: isEnabled && isAccountAvailable && isRestoring,
+            libraryRevision: libraryRevision
+        )
+    }
+
+    func statusUpdates() -> AsyncStream<CloudBackupStatus> {
+        AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
+            let id = UUID()
+            continuations[id] = continuation
+            continuation.yield(status)
+            continuation.onTermination = { _ in
+                Task { @MainActor in self.continuations[id] = nil }
+            }
+        }
+    }
+
+    func setEnabled(_ isEnabled: Bool) {
+        guard isEnabled != settingsStore.fetchCloudBackupEnabled() else { return }
+
+        settingsStore.saveCloudBackupEnabled(isEnabled)
+        if isEnabled {
+            startEngineIfEnabled()
+            Task { await refresh() }
+        } else {
+            engine.stop()
+            isStorageFull = false
+        }
+        publishStatus()
+    }
+
+    func refresh() async {
+        guard settingsStore.fetchCloudBackupEnabled() else { return }
+
+        isAccountAvailable = await engine.isAccountAvailable()
+        publishStatus()
+        guard isAccountAvailable, settingsStore.fetchCloudBackupEnabled() else { return }
+
+        hasRetriedZoneCreation = false
+        if didFailToApply {
+            engine.stop()
+            startEngineIfEnabled()
+        } else {
+            enqueueUnsent()
+        }
+        await fetchChanges()
+    }
+}
+
+extension BookCloudBackup: BookChangeTracking {
+    func bookWasAdded(_ book: FGUserBook) {
+        recordChange(of: book, isNew: true)
+    }
+
+    func bookWasUpdated(_ book: FGUserBook) {
+        recordChange(of: book, isNew: false)
+    }
+
+    func bookWillBeDeleted(id: UUID) {
+        ledger.recordDeletion(of: id)
+        saveLedger()
+        engine.enqueue(saving: [], deleting: [id])
+    }
+
+    func bookDeletionFailed(id: UUID) {
+        ledger.cancelDeletion(of: id)
+        saveLedger()
+        // 삭제를 예약한 뒤이므로, 저장을 다시 예약해 삭제를 취소한다.
+        engine.enqueue(saving: [id], deleting: [])
+    }
+
+    private func recordChange(of book: FGUserBook, isNew: Bool) {
+        do {
+            try ledger.recordChange(of: book, isNew: isNew, now: now())
+        } catch {
+            logger.error("Failed to record a change: \(error)")
+            return
+        }
+        scheduleLedgerSave()
+        if ledger.unsentIDs.contains(book.id) {
+            engine.enqueue(saving: [book.id], deleting: [])
+        }
+    }
+}
+
+extension BookCloudBackup: BookBackupEngineHandling {
+    func handle(_ event: BookBackupEngineEvent) {
+        switch event {
+        case .stateUpdated(let state):
+            guard !didFailToApply else { return }
+            ledger.engineState = state
+            saveLedger()
+        case .accountChanged:
+            isAccountAvailable = true
+            ledger.hasCompletedInitialFetch = false
+            ledger.lastBackupDate = nil
+            uploadAllAgain()
+            publishStatus()
+            Task { await fetchChanges() }
+        case .signedOut:
+            isAccountAvailable = false
+            ledger.forgetServerRecords()
+            saveLedger()
+            publishStatus()
+        case .fetched(let records, let deletedIDs):
+            apply(records, deletedIDs: deletedIDs)
+        case .zoneDeleted(let isPurged):
+            if isPurged {
+                turnOffAfterPurge()
+            } else {
+                uploadAllAgain()
+            }
+        case .zoneSaveFailed(let isStorageFull):
+            self.isStorageFull = self.isStorageFull || isStorageFull
+            publishStatus()
+        case .sent(let saved, let deletedIDs, let failures):
+            handleSent(saved: saved, deletedIDs: deletedIDs, failures: failures)
+        }
+    }
+
+    func recordToSave(id: UUID) -> BookBackupRecord? {
+        guard let entry = ledger.entries[id], entry.needsUpload, !entry.isBlockedByNewerVersion,
+              !ledger.deletedIDs.contains(id) else {
+            return nil
+        }
+
+        do {
+            guard let book = try repo.book(id: id) else { return nil }
+            sendingFingerprints[id] = try BookBackupFingerprint(book: book)
+            return BookBackupRecord(
+                bookID: id,
+                payload: try JSONEncoder().encode(BookBackupPayload(book: book)),
+                payloadVersion: BookBackupPayload.currentVersion,
+                modifiedAt: entry.modifiedAt,
+                systemFields: entry.systemFields
+            )
+        } catch {
+            logger.error("Failed to read a book to back up: \(error)")
+            return nil
+        }
+    }
+}

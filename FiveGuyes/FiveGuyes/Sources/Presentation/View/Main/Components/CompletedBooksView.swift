@@ -12,8 +12,8 @@ struct CompletedBooksView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     @State private var selectedBookIndex: Int = 0
-    @State var showCompletionAlert: Bool = false
 
+    @Binding var showCompletionAlert: Bool
     var completedBooks: [FGUserBook]
     let onDeleteBook: @MainActor (UUID) async -> Bool
 
@@ -62,7 +62,7 @@ struct CompletedBooksView: View {
                                 .onTapGesture {
                                     selectedBookIndex = index
                                 }
-                                .opacity(selectedBookIndex == index ? 1.0 : 0.3)
+                                .opacity(safeSelectedIndex == index ? 1.0 : 0.3)
                             }
                         }
                         .padding(.horizontal, 20)
@@ -166,6 +166,7 @@ struct CompletedBooksView: View {
 #Preview("완독 도서 있음") {
     NavigationStack {
         CompletedBooksView(
+            showCompletionAlert: .constant(false),
             completedBooks: [
                 PreviewSupport.sampleCompletedBook,
                 PreviewSupport.makeBook(title: "프리뷰 완독 도서 2", isCompleted: true)
@@ -179,6 +180,7 @@ struct CompletedBooksView: View {
 #Preview("완독 도서 없음") {
     NavigationStack {
         CompletedBooksView(
+            showCompletionAlert: .constant(false),
             completedBooks: [],
             onDeleteBook: { _ in true }
         )
