@@ -106,7 +106,7 @@ extension BookManagementUseCasesTests {
         try await useCase.completeBook(id: book.id, review: "")
         try await useCase.completeBook(id: book.id, review: "")
 
-        #expect(logger.events == [.bookCompleted(type: expected, readingDays: 1)])
+        #expect(logger.events == [.bookCompleted(type: expected, plannedPages: 300, readingDays: 1)])
     }
 
     /// 1월 1일에 `lastReadPage`까지 읽은 300쪽 책을 만든다. 0이면 아직 읽지 않은 책이다.

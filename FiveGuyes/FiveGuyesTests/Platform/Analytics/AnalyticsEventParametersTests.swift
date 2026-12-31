@@ -28,11 +28,12 @@ struct AnalyticsEventParametersTests {
 
     @Test("완독")
     func bookCompleted() {
-        let event = AnalyticsEvent.bookCompleted(type: .endedEarly, readingDays: 5)
+        let event = AnalyticsEvent.bookCompleted(type: .endedEarly, plannedPages: 300, readingDays: 5)
 
         #expect(event.name == "book_complete")
-        #expect(event.parameters.count == 2)
+        #expect(event.parameters.count == 3)
         #expect(event.parameters["completion_type"] as? String == "ended_early")
+        #expect(event.parameters["planned_pages"] as? Int == 300)
         #expect(event.parameters["reading_days"] as? Int == 5)
     }
 }

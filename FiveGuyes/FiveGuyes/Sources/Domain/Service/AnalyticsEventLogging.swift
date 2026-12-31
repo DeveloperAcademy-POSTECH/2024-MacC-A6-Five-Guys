@@ -17,7 +17,7 @@ enum AnalyticsEvent: Equatable, Sendable {
     case bookRegistered(plannedPages: Int, plannedDays: Int)
     /// - Parameter pagesAdvanced: 직전 기록보다 더 읽은 쪽수. 기록을 낮춰 고치면 0입니다.
     case readingRecorded(pagesAdvanced: Int)
-    case bookCompleted(type: CompletionType, readingDays: Int)
+    case bookCompleted(type: CompletionType, plannedPages: Int, readingDays: Int)
 }
 
 protocol AnalyticsEventLogging: Sendable {

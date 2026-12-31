@@ -29,8 +29,8 @@ extension AnalyticsEvent {
             ["planned_pages": plannedPages, "planned_days": plannedDays]
         case let .readingRecorded(pagesAdvanced):
             ["pages_advanced": pagesAdvanced]
-        case let .bookCompleted(type, readingDays):
-            ["completion_type": type.rawValue, "reading_days": readingDays]
+        case let .bookCompleted(type, plannedPages, readingDays):
+            ["completion_type": type.rawValue, "planned_pages": plannedPages, "reading_days": readingDays]
         }
     }
 }
