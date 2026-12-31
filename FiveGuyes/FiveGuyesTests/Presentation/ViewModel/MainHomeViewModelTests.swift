@@ -85,7 +85,26 @@ struct MainHomeViewModelTests {
         #expect(viewModel.today() == today)
     }
 
-    @Test("MainHomeViewModel: 백그라운드에서 돌아오면 책과 오늘 분량, 알림을 다시 맞춘다")
+    @Test("MainHomeViewModel: 취소된 조회 결과는 목록에 반영하지 않는다")
+    func mainHome_loadBooks_cancelled_keepsCurrentList() async {
+        let currentBook = makeBook()
+        let readingLibraryUseCase = ReadingLibraryUseCaseStub(readingBooks: [currentBook], completedBooks: [])
+        let viewModel = MainHomeViewModel(
+            readingLibraryUseCase: readingLibraryUseCase,
+            homeNotificationUseCase: HomeNotificationUseCaseStub()
+        )
+        await viewModel.loadBooks()
+
+        readingLibraryUseCase.fetchReadingBooksResult = [makeBook()]
+        let task = Task { await viewModel.loadBooks() }
+        task.cancel()
+        await task.value
+
+        #expect(viewModel.readingBooks.map(\.id) == [currentBook.id])
+        #expect(readingLibraryUseCase.fetchLibrarySnapshotCallCount == 2)
+    }
+
+    @Test("MainHomeViewModel: 백그라운드에서 돌아오면 책과 오늘 분량을 다시 맞춘다")
     func mainHome_d2_refreshAfterReturningToForeground_reloads() async {
         let book = makeBook()
         let readingLibraryUseCase = ReadingLibraryUseCaseStub(readingBooks: [book], completedBooks: [])
@@ -105,7 +124,6 @@ struct MainHomeViewModelTests {
         #expect(overdueBooks?.isEmpty == true)
         #expect(viewModel.readingBooks.map(\.id) == [nextDayBook.id])
         #expect(readingLibraryUseCase.rescheduledBookIDs == [nextDayBook.id])
-        #expect(homeNotificationUseCase.setupNotificationsBookIDs == [nextDayBook.id])
     }
 
     @Test("MainHomeViewModel: 백그라운드에서 돌아왔을 때 목표일이 지난 책을 돌려준다")

@@ -408,7 +408,11 @@ struct MainHomeView: View {
             isHomeVisible: isHomeVisible
         ) else { return }
 
-        // 이 작업은 `.task`와 달리 홈이 가려져도 취소되지 않는다. 그 사이 홈을 떠났다 돌아왔으면 `.task`가 다시 읽었으므로 맡긴다.
+        // 이 작업은 `.task`와 달리 취소되지 않는다. 그 사이 홈이 가려졌거나 저장이 시작됐으면 `.task`가 다시 읽으므로 맡긴다.
+        guard hiddenCount == homeHiddenCount,
+              exitCount == navigationCoordinator.stepPopExitCount else { return }
+        await viewModel.setupNotificationsForCurrentBook()
+
         guard hiddenCount == homeHiddenCount else { return }
         await pushUnfinishReading(for: overdueBooks, exitCount: exitCount)
     }
