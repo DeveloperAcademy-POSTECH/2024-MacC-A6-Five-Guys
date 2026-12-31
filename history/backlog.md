@@ -24,3 +24,4 @@
 | 화면 이동용 반환값이 성공 여부나 행선지 enum이 아니다 | architecture Presentation: 이동 여부나 행선지에 판단이 필요하면 ViewModel이 메서드 반환값(성공 여부, 행선지 enum)으로 돌려준다 | `MainHomeViewModel.rescheduleOnAppOpen() -> [FGUserBook]` | |
 | ViewModel이 `...Using` 외의 의존성을 주입받는다 | architecture Presentation: ViewModel은 `...Using`만 주입받는다 | `Presentation/ViewModel/NotiSettingViewModel.swift:24-32` (`nowProvider`) | |
 | 오늘·날짜 정규화 값이 `Date`로 오간다 | `services/_common/dates.md` 3장: 달력 날짜를 `Date`로 들지 않는다 | `Domain/Service/ReadingDateProviding.swift:13`, `Domain/Service/DayBoundaryProviding.swift:13`, `Shared/Extensions/Foundation/Date+Extension.swift:71` |  |
+| 하루 경계에 맞추는 시(hour) 보정이 `DayBoundaryProviding` 밖에 있다 | `services/_common/dates.md` 3장: 하루 경계를 맞추려고 시(hour) 단위로 보정하는 코드를 다른 곳에 두지 않는다 | `Domain/Entity/FGUserBook.swift:140-143` (`readingState(on:boundaryStartHour:)`) |  |
