@@ -143,6 +143,10 @@ final class PreviewBookUseCaseStub: ReadingLibraryUsing,
         return .recorded(updatedBook: book)
     }
 
+    func endOverdueBook(id: UUID) async throws {
+        try await completeBook(id: id, review: "")
+    }
+
     func completeBook(id: UUID, review: String) async throws {
         if let readingIndex = store.readingBooks.firstIndex(where: { $0.id == id }) {
             var book = store.readingBooks.remove(at: readingIndex)

@@ -34,6 +34,8 @@ struct BookBackupLedger: Codable, Equatable {
     private(set) var entries: [UUID: Entry] = [:]
     /// 이 기기에서 지웠지만 서버에서 지워졌는지 아직 확인하지 못한 책
     private(set) var deletedIDs: Set<UUID> = []
+    /// 서버에서 받아 저장소에 쓰는 중인 책. 다 쓰고 나서 비운다.
+    var applyingIDs: Set<UUID> = []
     var engineState: Data?
     /// 서버에 있는 책이 마지막으로 저장된 시각. 다른 기기가 올린 책도 포함한다.
     var lastBackupDate: Date?
@@ -63,6 +65,17 @@ struct BookBackupLedger: Codable, Equatable {
             }
             fingerprintVersion = BookBackupPayload.fingerprintVersion
         }
+
+        for book in books where applyingIDs.contains(book.id) {
+            // 받은 책을 저장한 직후 앱이 꺼졌다. 가져온 위치를 적기 전이라 서버가 같은 책을 다시 준다.
+            let fingerprint = try BookBackupFingerprint(book: book)
+            guard entries[book.id]?.fingerprint != fingerprint else { continue }
+            entries[book.id]?.fingerprint = fingerprint
+            entries[book.id]?.needsUpload = false
+            entries[book.id]?.hasUnsentUserEdit = false
+            entries[book.id]?.isFromServer = true
+        }
+        applyingIDs = []
 
         for book in books {
             deletedIDs.remove(book.id)
@@ -171,12 +184,12 @@ struct BookBackupLedger: Codable, Equatable {
 
     // MARK: - 보낸 결과
 
-    /// - Parameter sentFingerprint: 보낼 때의 내용. 보내는 동안 다시 고쳤으면 남은 변경으로 둔다.
-    mutating func recordSent(_ record: BookBackupRecord, sentFingerprint: BookBackupFingerprint?) {
+    /// - Parameter sentEntry: 보낼 때의 기록. 보내는 동안 다시 고쳤으면, 같은 내용으로 되돌렸어도 남은 변경으로 둔다.
+    mutating func recordSent(_ record: BookBackupRecord, sentEntry: Entry?) {
         guard var entry = entries[record.bookID] else { return }
 
         entry.systemFields = record.systemFields
-        if entry.fingerprint == sentFingerprint {
+        if entry.fingerprint == sentEntry?.fingerprint, entry.modifiedAt == sentEntry?.modifiedAt {
             entry.needsUpload = false
             entry.hasUnsentUserEdit = false
         }

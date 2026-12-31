@@ -7,6 +7,8 @@
 
 import Foundation
 
+/// 책을 읽고 고쳐 저장하는 UseCase가 `@MainActor`에서 끊기지 않고 부르도록 메인 액터에 둔다.
+@MainActor
 protocol BookRepo: Sendable {
     // MARK: - Basic CRUD Operations
     func fetchBook(by id: UUID) async throws -> FGUserBook

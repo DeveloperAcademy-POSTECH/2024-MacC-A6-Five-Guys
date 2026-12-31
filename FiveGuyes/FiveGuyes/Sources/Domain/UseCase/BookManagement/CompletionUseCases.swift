@@ -45,6 +45,8 @@ struct CompletionCelebrationSummary: Equatable {
 
 protocol BookCompletionUsing: Sendable {
     func completeBook(id: UUID, review: String) async throws
+    /// 목표일이 지난 책을 소감 없이 끝냅니다. 이미 완독했거나 목표일이 남았으면 바꾸지 않습니다.
+    func endOverdueBook(id: UUID) async throws
     func updateCompletionReview(id: UUID, review: String) async throws
     func completionCelebrationSummary(for book: FGUserBook) -> CompletionCelebrationSummary
 }
@@ -73,6 +75,10 @@ struct BookCompletionUseCase: BookCompletionUsing {
         )
     }
     
+    func endOverdueBook(id: UUID) async throws {
+        try await completeBookUseCase.executeIfOverdue(id: id, today: todayProvider.today())
+    }
+
     func updateCompletionReview(id: UUID, review: String) async throws {
         try await updateCompletionReviewUseCase.execute(id: id, review: review)
     }
@@ -87,6 +93,16 @@ struct CompleteBookUseCase {
     let notificationScheduler: any ReadingNotificationScheduling
     let analyticsLogger: any AnalyticsEventLogging
     
+    @MainActor
+    func executeIfOverdue(id: UUID, today: Date) async throws {
+        let book = try await repo.fetchBook(by: id)
+        guard !book.completionStatus.isCompleted,
+              today.readingDateKey > book.userSettings.targetEndDateKey else { return }
+
+        try await execute(id: id, completionDate: today, review: "")
+    }
+
+    @MainActor
     func execute(id: UUID, completionDate: Date, review: String) async throws {
         let currentBook = try await repo.fetchBook(by: id)
         
@@ -130,6 +146,7 @@ struct CompleteBookUseCase {
 struct UpdateCompletionReviewUseCase {
     let repo: BookRepo
     
+    @MainActor
     func execute(id: UUID, review: String) async throws {
         let currentBook = try await repo.fetchBook(by: id)
         

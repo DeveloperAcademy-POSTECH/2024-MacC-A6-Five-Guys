@@ -72,6 +72,74 @@ extension BookManagementUseCasesTests {
     }
 
     @MainActor
+    @Test("분량을 다시 나누려고 책을 읽은 직후 iCloud에서 새 기록이 와도 덮지 않는다")
+    func reschedule_doesNotOverwriteRecordArrivingMeanwhile() async throws {
+        let device = try BackupTestDevice(server: FakeBackupServer())
+        let book = createTestBook()
+        try await device.repo.addBook(book)
+        let newer = FGUserBook(
+            id: book.id,
+            bookMetaData: book.bookMetaData,
+            userSettings: book.userSettings,
+            readingProgress: FGReadingProgress(
+                dailyReadingRecords: ["2025-01-04": ReadingRecord(targetPages: 80, pagesRead: 80)],
+                lastReadDate: makeDate("2025-01-04"),
+                lastReadPage: 80
+            ),
+            completionStatus: book.completionStatus
+        )
+        let repo = ArrivingChangeRepo(base: device.repo) {
+            _ = try? device.localRepo.applyBackup(saving: [newer], deleting: [])
+        }
+
+        try await makeReadingLibraryUseCase(
+            repo: repo,
+            notificationScheduler: NotificationSchedulerSpy(),
+            todayProvider: ReadingDateProviderStub(todayValue: makeDate("2025-01-05"))
+        ).rescheduleOnAppOpen(bookId: book.id)
+        await repo.arrival?.value
+
+        #expect(try device.book(book.id)?.readingProgress.lastReadPage == 80)
+    }
+
+    @MainActor
+    @Test("목표일이 지난 책의 안내를 닫을 때, 그 사이 다른 기기에서 완독했거나 기간을 늘렸으면 바꾸지 않는다")
+    func endOverdueBook_keepsNewerState() async throws {
+        let device = try BackupTestDevice(server: FakeBackupServer())
+        let overdue = createTestBook()
+        let extended = createTestBook()
+        let completed = createTestBook()
+        for book in [overdue, extended, completed] { try await device.repo.addBook(book) }
+        let today = overdue.userSettings.targetEndDate.addDays(1)
+        try await device.repo.updateCompletionStatus(
+            bookId: completed.id,
+            status: FGCompletionStatus(isCompleted: true, reviewAfterCompletion: "다른 기기에서 쓴 소감")
+        )
+        try await device.repo.updateSettings(
+            bookId: extended.id,
+            settings: FGUserSetting(
+                startPage: extended.userSettings.startPage,
+                targetEndPage: extended.userSettings.targetEndPage,
+                startDate: extended.userSettings.startDate,
+                targetEndDate: today,
+                excludedReadingDays: []
+            )
+        )
+        let completion = makeBookCompletionUseCase(
+            repo: device.repo,
+            notificationScheduler: NotificationSchedulerSpy(),
+            todayProvider: ReadingDateProviderStub(todayValue: today)
+        )
+
+        for book in [overdue, extended, completed] { try await completion.endOverdueBook(id: book.id) }
+
+        #expect(try device.book(overdue.id)?.completionStatus.isCompleted == true)
+        #expect(try device.book(extended.id)?.completionStatus.isCompleted == false)
+        #expect(try device.book(completed.id)?.completionStatus.reviewAfterCompletion == "다른 기기에서 쓴 소감")
+        #expect(try device.book(completed.id)?.userSettings.targetEndDateKey == completed.userSettings.targetEndDateKey)
+    }
+
+    @MainActor
     @Test("iCloud에서 책을 되찾으면 알림을 다시 맞추고, 읽는 책이 없으면 지운다")
     func restore_refreshesNotifications() async throws {
         let scheduler = NotificationSchedulerSpy()
@@ -93,5 +161,36 @@ extension BookManagementUseCasesTests {
         let book = try #require(try device.book(id))
         #expect(try device.server.payload(of: id) == BookBackupPayload(book: book))
         #expect(device.entry(id)?.needsUpload == false)
+    }
+}
+
+/// 책을 읽어 간 직후 iCloud 변경이 도착하는 저장소
+@MainActor
+private final class ArrivingChangeRepo: BookRepo {
+    private let base: any BookRepo
+    private let applyChange: @MainActor () -> Void
+    private(set) var arrival: Task<Void, Never>?
+
+    init(base: any BookRepo, applyChange: @escaping @MainActor () -> Void) {
+        self.base = base
+        self.applyChange = applyChange
+    }
+
+    func fetchBook(by id: UUID) async throws -> FGUserBook {
+        let book = try await base.fetchBook(by: id)
+        arrival = Task { applyChange() }
+        return book
+    }
+
+    func addBook(_ book: FGUserBook) async throws { try await base.addBook(book) }
+    func updateBook(_ book: FGUserBook) async throws { try await base.updateBook(book) }
+    func deleteBook(by id: UUID) async throws { try await base.deleteBook(by: id) }
+    func getCompletedBooks() async throws -> [FGUserBook] { try await base.getCompletedBooks() }
+    func getReadingBooks() async throws -> [FGUserBook] { try await base.getReadingBooks() }
+    func updateSettings(bookId: UUID, settings: FGUserSetting) async throws {
+        try await base.updateSettings(bookId: bookId, settings: settings)
+    }
+    func updateCompletionStatus(bookId: UUID, status: FGCompletionStatus) async throws {
+        try await base.updateCompletionStatus(bookId: bookId, status: status)
     }
 }

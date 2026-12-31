@@ -184,6 +184,11 @@ extension CloudKitBookBackupEngine: CKSyncEngineDelegate {
     }
 
     private func handleSent(_ sent: CKSyncEngine.Event.SentRecordZoneChanges) {
+        if sent.failedRecordDeletes.values.contains(where: { $0.code == .userDeletedZone }) {
+            handler?.handle(.zoneDeleted(isPurged: true))
+            return
+        }
+
         var failures: [UUID: BookBackupEngineEvent.SaveFailure] = [:]
         for failure in sent.failedRecordSaves {
             logger.error("Failed to save record: \(failure.error.code.rawValue)")
@@ -193,7 +198,7 @@ extension CloudKitBookBackupEngine: CKSyncEngineDelegate {
 
         // 이미 없는 책을 지우려 했다면 지운 것과 같다.
         let missingIDs = sent.failedRecordDeletes.compactMap { recordID, error in
-            [.unknownItem, .zoneNotFound, .userDeletedZone].contains(error.code) ? recordID : nil
+            [.unknownItem, .zoneNotFound].contains(error.code) ? recordID : nil
         }
         handler?.handle(
             .sent(

@@ -173,9 +173,15 @@ final class FakeBackupEngine: BookBackupEngine {
 @MainActor
 final class InMemoryBackupLedgerStore: BookBackupLedgerStoring {
     var ledger = BookBackupLedger()
+    /// true면 받은 책을 저장하려는 순간까지만 적는다. 책을 저장한 직후 앱이 꺼진 것과 같다.
+    var stopsWhileApplying = false
 
     func load() -> BookBackupLedger { ledger }
-    func save(_ ledger: BookBackupLedger) { self.ledger = ledger }
+
+    func save(_ ledger: BookBackupLedger) {
+        if stopsWhileApplying, !self.ledger.applyingIDs.isEmpty { return }
+        self.ledger = ledger
+    }
 }
 
 final class CloudBackupSettingsStoreStub: CloudBackupSettingsStoring, @unchecked Sendable {

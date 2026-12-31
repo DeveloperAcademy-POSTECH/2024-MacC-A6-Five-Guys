@@ -132,6 +132,54 @@ struct BookCloudBackupConflictTests {
         #expect(try phone.book(book.id)?.completionStatus.reviewAfterCompletion == "지우기 전에 고침")
     }
 
+    @Test("받은 기록을 저장한 직후 앱이 꺼져도, 다시 켤 때 그 기록을 방금 고친 것으로 보지 않는다")
+    func crashWhileApplying_doesNotBeatNewerEdit() async throws {
+        let (phone, pad) = try await makeDevices()
+        phone.now += 10
+        try await phone.editReview(book.id, "먼저")
+        await phone.sync()
+        pad.ledgerStore.stopsWhileApplying = true
+        await pad.sync()
+        #expect(try pad.book(book.id)?.completionStatus.reviewAfterCompletion == "먼저")
+
+        phone.now += 10
+        try await phone.editReview(book.id, "나중")
+        await phone.sync()
+        pad.now += 1000
+        pad.ledgerStore.stopsWhileApplying = false
+        pad.relaunch()
+        await pad.sync()
+
+        #expect(try pad.book(book.id)?.completionStatus.reviewAfterCompletion == "나중")
+        #expect(try server.payload(of: book.id)?.review == "나중")
+    }
+
+    @Test("보내는 동안 고쳤다가 되돌린 책도 마지막에 고친 시각으로 다시 올린다")
+    func revertWhileSending_keepsLatestModifiedDate() async throws {
+        let (phone, _) = try await makeDevices()
+        phone.now += 10
+        try await phone.editReview(book.id, "처음")
+        try await phone.engine.send {
+            phone.now += 10
+            try await phone.editReview(book.id, "바꿈")
+            try await phone.editReview(book.id, "처음")
+        }
+        await phone.sync()
+
+        #expect(server.records[book.id]?.modifiedAt == phone.entry(book.id)?.modifiedAt)
+        #expect(try #require(server.records[book.id]?.modifiedAt) >= phone.now)
+    }
+
+    @Test("사용자가 고친 시각은 저장하자마자 장부에 적는다")
+    func userEdit_isRecordedImmediately() async throws {
+        let (phone, _) = try await makeDevices()
+        phone.now += 10
+
+        try await phone.editReview(book.id, "소감")
+
+        #expect(phone.entry(book.id)?.modifiedAt == phone.now)
+    }
+
     @Test("로그아웃한 사이 다른 기기에서 지운 책은 다시 로그인하면 남고, 다시 올라간다")
     func remoteDeletionWhileSignedOut_restoresBook() async throws {
         let (phone, pad) = try await makeDevices()

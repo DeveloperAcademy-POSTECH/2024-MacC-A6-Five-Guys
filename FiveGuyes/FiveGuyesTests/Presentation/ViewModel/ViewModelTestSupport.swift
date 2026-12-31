@@ -275,6 +275,10 @@ final class BookCompletionUseCaseStub: BookCompletionUsing {
         if let completeBookError { throw completeBookError }
     }
 
+    func endOverdueBook(id: UUID) async throws {
+        try await completeBook(id: id, review: "")
+    }
+
     func updateCompletionReview(id: UUID, review: String) async throws {
         updateCompletionReviewCallCount += 1
         updateCompletionReviewInputs.append((id: id, review: review))

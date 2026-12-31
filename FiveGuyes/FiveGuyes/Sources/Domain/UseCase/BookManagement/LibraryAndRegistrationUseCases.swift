@@ -101,6 +101,7 @@ struct RescheduleOnAppOpenUseCase {
     let scheduleCalculator: ReadingScheduleCalculator
     let timeZoneProvider: any ReadingTimeZoneProviding
 
+    @MainActor
     func execute(bookId: UUID, today: Date) async throws {
         let currentBook = try await repo.fetchBook(by: bookId)
 

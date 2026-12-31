@@ -24,8 +24,8 @@ final class BookCloudBackup {
 
     private var ledger: BookBackupLedger
     private var isLedgerSaveScheduled = false
-    /// 보내는 중인 책의 내용
-    private var sendingFingerprints: [UUID: BookBackupFingerprint] = [:]
+    /// 보내는 중인 책의 장부 기록
+    private var sendingEntries: [UUID: BookBackupLedger.Entry] = [:]
     /// 받은 변경을 저장하지 못했다. 다시 시작할 때까지 가져온 위치를 저장하지 않아 같은 변경을 다시 받는다.
     private var didFailToApply = false
     private var hasRetriedZoneCreation = false
@@ -93,7 +93,7 @@ final class BookCloudBackup {
         }
     }
 
-    /// 책을 한꺼번에 고칠 때 파일을 여러 번 쓰지 않도록 모아서 저장한다.
+    /// 앱이 여러 책의 목표를 다시 나눌 때 파일을 여러 번 쓰지 않도록 모아서 저장한다.
     private func scheduleLedgerSave() {
         guard !isLedgerSaveScheduled else { return }
         isLedgerSaveScheduled = true
@@ -169,6 +169,9 @@ final class BookCloudBackup {
 
             var storedBooks = localBooks
             if !changedBooks.isEmpty || !removedIDs.isEmpty {
+                // 저장소에 쓴 뒤 장부를 적기 전에 앱이 꺼져도, 받은 책을 사용자가 고친 책으로 보지 않게 먼저 표시해 둔다.
+                self.ledger.applyingIDs = Set(changedBooks.map(\.id))
+                saveLedger()
                 for book in try repo.applyBackup(saving: changedBooks, deleting: removedIDs) {
                     storedBooks[book.id] = book
                 }
@@ -187,6 +190,8 @@ final class BookCloudBackup {
             }
         } catch {
             didFailToApply = true
+            self.ledger.applyingIDs = []
+            saveLedger()
             logger.error("Failed to apply fetched books: \(error)")
         }
     }
@@ -210,7 +215,7 @@ final class BookCloudBackup {
         failures: [UUID: BookBackupEngineEvent.SaveFailure]
     ) {
         for record in saved {
-            ledger.recordSent(record, sentFingerprint: sendingFingerprints.removeValue(forKey: record.bookID))
+            ledger.recordSent(record, sentEntry: sendingEntries.removeValue(forKey: record.bookID))
         }
         deletedIDs.forEach { ledger.recordSentDeletion(of: $0) }
         ledger.recordBackupDates(of: saved)
@@ -223,7 +228,7 @@ final class BookCloudBackup {
         var isZoneMissing = false
         var isRecordMissing = false
         for (id, failure) in failures {
-            sendingFingerprints[id] = nil
+            sendingEntries[id] = nil
             switch failure {
             case .conflict(let record):
                 conflicts.append(record)
@@ -375,13 +380,19 @@ extension BookCloudBackup: BookChangeTracking {
     }
 
     private func recordChange(of book: FGUserBook, isNew: Bool) {
+        let previousModifiedAt = ledger.entries[book.id]?.modifiedAt
         do {
             try ledger.recordChange(of: book, isNew: isNew, now: now())
         } catch {
             logger.error("Failed to record a change: \(error)")
             return
         }
-        scheduleLedgerSave()
+        if ledger.entries[book.id]?.modifiedAt != previousModifiedAt {
+            // 고친 시각은 다시 알아낼 수 없으므로 바로 적는다.
+            saveLedger()
+        } else {
+            scheduleLedgerSave()
+        }
         if ledger.unsentIDs.contains(book.id) {
             engine.enqueue(saving: [book.id], deleting: [])
         }
@@ -431,7 +442,8 @@ extension BookCloudBackup: BookBackupEngineHandling {
 
         do {
             guard let book = try repo.book(id: id) else { return nil }
-            sendingFingerprints[id] = try BookBackupFingerprint(book: book)
+            sendingEntries[id] = entry
+            sendingEntries[id]?.fingerprint = try BookBackupFingerprint(book: book)
             return BookBackupRecord(
                 bookID: id,
                 payload: try JSONEncoder().encode(BookBackupPayload(book: book)),

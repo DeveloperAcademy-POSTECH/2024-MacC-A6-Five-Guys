@@ -124,6 +124,13 @@ struct CompletedBooksView: View {
                     .padding(.horizontal, 20)
             }
         }
+        .onChange(of: completedBooks.map(\.id)) { oldIDs, newIDs in
+            // iCloud에서 받은 책이 끼어들어도 골라서 보던 책을 계속 보여 준다. 고르지 않았으면 최근 완독한 책을 보여 준다.
+            guard selectedBookIndex > 0,
+                  oldIDs.indices.contains(selectedBookIndex),
+                  let index = newIDs.firstIndex(of: oldIDs[selectedBookIndex]) else { return }
+            selectedBookIndex = index
+        }
         .onChange(of: scenePhase) { _, newPhase in
             // 돌아올 때 홈이 종료 화면을 띄울 수 있어 삭제 확인창을 닫아 둔다.
             if newPhase == .background {

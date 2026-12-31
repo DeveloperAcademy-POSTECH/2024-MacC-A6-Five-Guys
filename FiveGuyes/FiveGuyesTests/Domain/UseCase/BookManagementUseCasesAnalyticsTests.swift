@@ -204,11 +204,12 @@ extension BookManagementUseCasesTests {
 }
 
 /// 첫 번째 `updateSettings`만 실패하는 저장소.
-private actor SettingsUpdateFailingOnceRepo: BookRepo {
+@MainActor
+private final class SettingsUpdateFailingOnceRepo: BookRepo {
     private var book: FGUserBook
     private var hasFailed = false
 
-    init(book: FGUserBook) {
+    nonisolated init(book: FGUserBook) {
         self.book = book
     }
 

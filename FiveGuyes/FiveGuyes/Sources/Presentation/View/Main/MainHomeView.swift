@@ -22,6 +22,7 @@ struct MainHomeView: View {
     @State private var viewModel: MainHomeViewModel
     @State private var topSafeAreaInset: CGFloat = 0
     @State private var showReadingBookAlert = false
+    @State private var bookIDToDelete: UUID?
     @State private var showCompletedBookAlert = false
     @State private var isHomeVisible = false
     @State private var homeHiddenCount = 0
@@ -102,9 +103,9 @@ struct MainHomeView: View {
                                     .alertFontStyle(.caption1),
                                 primaryButton: .cancel(Text("취소하기")),
                                 secondaryButton: .destructive(Text("삭제")) {
-                                    if let selectedBook, let selectedBookIndex {
+                                    if let bookIDToDelete, let selectedBookIndex {
                                         Task {
-                                            await deleteBook(id: selectedBook.id, at: selectedBookIndex)
+                                            await deleteBook(id: bookIDToDelete, at: selectedBookIndex)
                                         }
                                     }
                                 }
@@ -277,7 +278,7 @@ struct MainHomeView: View {
         let opacity = isReadingBookAvailable ? 1 : 0.2
 
         return Button {
-            if isReadingBookAvailable {
+            if !readingBooks.isEmpty {
                 navigationCoordinator.push(
                     .totalCalendar(
                         books: readingBooks,
@@ -347,6 +348,8 @@ struct MainHomeView: View {
 
     private var DeleteReadingBookButton: some View {
         Button(role: .destructive) {
+            // 확인하는 동안 목록이 바뀌어도 고른 책을 지운다.
+            bookIDToDelete = selectedBook?.id
             showReadingBookAlert = true
         } label: {
             Label("삭제", systemImage: "trash")
@@ -421,6 +424,7 @@ struct MainHomeView: View {
         guard let overdueBooks = await viewModel.refreshAfterReturningToForeground(
             isHomeVisible: isHomeVisible
         ) else { return }
+        restoreBookSelection()
 
         // 이 작업은 `.task`와 달리 취소되지 않는다. 그 사이 홈이 가려졌거나 저장이 시작됐으면 `.task`가 다시 읽으므로 맡긴다.
         guard hiddenCount == homeHiddenCount,

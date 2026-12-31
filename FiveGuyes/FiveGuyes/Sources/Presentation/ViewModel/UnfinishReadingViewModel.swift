@@ -26,10 +26,7 @@ final class UnfinishReadingViewModel {
         defer { isCompleting = false }
 
         do {
-            try await bookCompletionUseCase.completeBook(
-                id: userBook.id,
-                review: ""
-            )
+            try await bookCompletionUseCase.endOverdueBook(id: userBook.id)
             return true
         } catch {
             print("미완독 종료 처리 중 오류 발생: \(error.localizedDescription)")

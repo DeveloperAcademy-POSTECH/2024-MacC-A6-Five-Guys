@@ -89,6 +89,7 @@ struct RecordReadingUseCase {
     let timeZoneProvider: any ReadingTimeZoneProviding
     let analyticsLogger: any AnalyticsEventLogging
 
+    @MainActor
     func execute(bookId: UUID, pagesRead: Int, readDate: Date) async throws -> RecordReadingResult {
         let currentBook = try await repo.fetchBook(by: bookId)
         let activeTimeZoneID = timeZoneProvider.currentTimeZoneID()
@@ -156,6 +157,7 @@ struct RecordReadingUseCase {
         analyticsLogger.log(.readingRecorded(pagesAdvanced: max(pagesAdvanced, 0)))
     }
 
+    @MainActor
     private func handleDateExtension(
         book: FGUserBook,
         pagesRead: Int,
@@ -203,6 +205,7 @@ struct UpdateReadingPlanUseCase {
     let timeZoneProvider: any ReadingTimeZoneProviding
 
     /// - Throws: 마지막 쪽을 이미 읽은 쪽 이하로 바꾸면 `ScheduleCalculationError.invalidPageRange`
+    @MainActor
     func execute(bookId: UUID, change: ReadingPlanChange, today: Date) async throws {
         let currentBook = try await repo.fetchBook(by: bookId)
 
@@ -236,6 +239,7 @@ struct UpdateReadingPlanUseCase {
     }
 }
 
+@MainActor
 private func persistUpdatedBookAndRefreshNotifications(
     _ updatedBook: FGUserBook,
     repo: BookRepo,
