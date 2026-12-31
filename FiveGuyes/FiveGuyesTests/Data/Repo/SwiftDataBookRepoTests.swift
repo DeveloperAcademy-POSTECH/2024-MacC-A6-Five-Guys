@@ -478,22 +478,23 @@ struct SwiftDataBookRepoTests {
             migrationCompletionKey: migrationStorage.completionKey
         )
 
-        let records = [
-            "2025-01-09": ReadingRecord(targetPages: 10, pagesRead: 10, timeZoneID: "Asia/Seoul"),
-            "2025-01-10": ReadingRecord(targetPages: 20, pagesRead: 20, timeZoneID: "Asia/Seoul")
-        ]
+        // 저장한 시간대에서는 모두 1월 10일인 시각이다.
         // 테스트를 어느 시간대(UTC-12~+14)에서 돌려도 셋 중 하나는 지금 시간대에서
         // 1월 10일보다 정확히 하루 이르거나 늦은 날짜로 읽힌다.
-        let lastReadDates = [
-            makeUTCDate(year: 2025, month: 1, day: 9, hour: 10),
-            makeUTCDate(year: 2025, month: 1, day: 10, hour: 0),
-            makeUTCDate(year: 2025, month: 1, day: 11, hour: 9)
+        let lastReads = [
+            (date: makeUTCDate(year: 2025, month: 1, day: 9, hour: 10), timeZoneID: "Pacific/Kiritimati"),
+            (date: makeUTCDate(year: 2025, month: 1, day: 10, hour: 0), timeZoneID: "Asia/Seoul"),
+            (date: makeUTCDate(year: 2025, month: 1, day: 11, hour: 9), timeZoneID: "Pacific/Honolulu")
         ]
 
-        for lastReadDate in lastReadDates {
+        for lastRead in lastReads {
+            let records = [
+                "2025-01-09": ReadingRecord(targetPages: 10, pagesRead: 10, timeZoneID: lastRead.timeZoneID),
+                "2025-01-10": ReadingRecord(targetPages: 20, pagesRead: 20, timeZoneID: lastRead.timeZoneID)
+            ]
             let book = createTestBook().toUserBookV2()
             book.readingProgress.readingRecords = records
-            book.readingProgress.lastReadDate = lastReadDate
+            book.readingProgress.lastReadDate = lastRead.date
             book.readingProgress.lastPagesRead = 20
 
             container.mainContext.insert(book)

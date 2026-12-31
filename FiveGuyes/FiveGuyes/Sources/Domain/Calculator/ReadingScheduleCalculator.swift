@@ -420,11 +420,12 @@ struct ReadingScheduleCalculator {
         var mergedRecords = base.dailyReadingRecords
         let replacingKey = replacingDate.readingDateKey
 
-        mergedRecords = mergedRecords.filter { key, _ in
-            ReadingDateKey.fromStoredKey(key) < replacingKey
+        // 시간대가 바뀌어 오늘이 전날로 돌아가면 오늘 뒤에도 이미 읽은 기록이 있을 수 있다. 읽은 기록은 지우지 않는다.
+        mergedRecords = mergedRecords.filter { key, record in
+            ReadingDateKey.fromStoredKey(key) < replacingKey || record.pagesRead > 0
         }
 
-        for (key, record) in segment {
+        for (key, record) in segment where mergedRecords[key] == nil {
             mergedRecords[key] = record
         }
 

@@ -327,4 +327,28 @@ extension ReadingScheduleCalculatorTests {
             #expect(plan == RemainingReadingPlan(days: readingDays.count, pagesPerDay: max(1, daily)))
         }
     }
+
+    @Test("서쪽으로 이동해 오늘이 전날로 돌아가도 이미 읽은 기록은 재분배로 지워지지 않는다", arguments: [true, false])
+    func reschedule_keepsReadRecordAfterToday(opensHome: Bool) throws {
+        let settings = makeSettings(
+            targetEndPage: 100,
+            startDate: makeDate("2025-01-08"),
+            targetEndDate: makeDate("2025-01-31")
+        )
+        // 서울에서 1월 10일에 20쪽까지 읽고, 뉴욕에서 열어 오늘이 1월 9일이 된 상황
+        let progress = try calculator.applyTodayReading(
+            settings: settings,
+            progress: try calculator.createInitialSchedule(settings: settings),
+            pagesRead: 20,
+            date: makeDate("2025-01-10")
+        ).progress
+        let today = makeDate("2025-01-09")
+
+        let result = opensHome
+            ? try calculator.rescheduleOnAppOpen(settings: settings, progress: progress, today: today)
+            : try calculator.applyTodayReading(settings: settings, progress: progress, pagesRead: 30, date: today).progress
+
+        #expect(result.dailyReadingRecords["2025-01-10"]?.pagesRead == 20)
+        #expect(result.dailyReadingRecords["2025-01-31"]?.targetPages == 100)
+    }
 }
