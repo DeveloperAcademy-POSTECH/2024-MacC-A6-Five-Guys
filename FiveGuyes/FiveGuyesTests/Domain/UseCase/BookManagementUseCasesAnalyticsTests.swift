@@ -51,6 +51,44 @@ extension BookManagementUseCasesTests {
         #expect(logger.events == [.readingRecorded(pagesAdvanced: expected)])
     }
 
+    @Test("시작 쪽보다 앞을 기록한 뒤에도 직전 기록부터 더 읽은 쪽수를 남긴다")
+    func recordReading_previousRecordBeforeStartPage_logsFromPreviousRecord() async throws {
+        let repo = MockBookRepo()
+        let logger = AnalyticsEventLoggerSpy()
+        let useCase = makeDailyReadingUseCase(
+            repo: repo,
+            notificationScheduler: NotificationSchedulerSpy(),
+            todayProvider: ReadingDateProviderStub(todayValue: makeDate("2025-01-02")),
+            analyticsLogger: logger
+        )
+        var book = makeBook(lastReadPage: 30)
+        book.userSettings = makeSettings(startPage: 50, startDate: "2025-01-01")
+        await repo.setBooks([book])
+
+        _ = try await useCase.recordReading(bookId: book.id, pagesRead: 60)
+
+        #expect(logger.events == [.readingRecorded(pagesAdvanced: 30)])
+    }
+
+    @Test("시작일 전에 아주 작은 음수를 기록해도 더 읽은 쪽수는 0이다")
+    func recordReading_minimumIntBeforeStartDate_logsZero() async throws {
+        let repo = MockBookRepo()
+        let logger = AnalyticsEventLoggerSpy()
+        let useCase = makeDailyReadingUseCase(
+            repo: repo,
+            notificationScheduler: NotificationSchedulerSpy(),
+            todayProvider: ReadingDateProviderStub(todayValue: makeDate("2025-01-01")),
+            analyticsLogger: logger
+        )
+        var book = makeBook(lastReadPage: 0)
+        book.userSettings = makeSettings(startPage: 2, startDate: "2025-01-02")
+        await repo.setBooks([book])
+
+        _ = try await useCase.recordReading(bookId: book.id, pagesRead: .min)
+
+        #expect(logger.events == [.readingRecorded(pagesAdvanced: 0)])
+    }
+
     @Test("마지막 날 목표를 채우지 못해 기간이 늘어나도 독서 기록 이벤트를 남긴다")
     func recordReading_dateExtended_logsReadingRecorded() async throws {
         let repo = MockBookRepo()
@@ -133,6 +171,16 @@ extension BookManagementUseCasesTests {
         #expect(logger.events == [
             .bookCompleted(isbn13: "9781234567890", type: .finished, plannedPages: 300, readingDays: 1)
         ])
+    }
+
+    private func makeSettings(startPage: Int, startDate: String) -> FGUserSetting {
+        FGUserSetting(
+            startPage: startPage,
+            targetEndPage: 300,
+            startDate: makeDate(startDate),
+            targetEndDate: makeDate("2025-01-31"),
+            excludedReadingDays: []
+        )
     }
 
     /// 1월 1일에 `lastReadPage`까지 읽은 300쪽 책을 만든다. 0이면 아직 읽지 않은 책이다.

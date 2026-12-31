@@ -146,12 +146,14 @@ struct RecordReadingUseCase {
     }
 
     private func logReadingRecorded(previousBook: FGUserBook, pagesRead: Int) {
+        let progress = previousBook.readingProgress
         // 첫 기록이면 시작 쪽 바로 앞까지 읽은 것으로 본다.
-        let previousPage = max(
-            previousBook.readingProgress.lastReadPage,
-            previousBook.userSettings.startPage - 1
-        )
-        analyticsLogger.log(.readingRecorded(pagesAdvanced: max(pagesRead - previousPage, 0)))
+        let previousPage = progress.lastReadDate == nil
+            ? previousBook.userSettings.startPage - 1
+            : progress.lastReadPage
+        // 붙여넣기로 들어온 음수도 저장되므로, 0으로 올려 뺄셈이 넘치지 않게 한다.
+        let pagesAdvanced = max(pagesRead, 0) - max(previousPage, 0)
+        analyticsLogger.log(.readingRecorded(pagesAdvanced: max(pagesAdvanced, 0)))
     }
 
     private func handleDateExtension(
