@@ -12,14 +12,14 @@ struct ReadingLibrarySnapshot {
     let completedBooks: [FGUserBook]
 }
 
-protocol ReadingLibraryUsing {
+protocol ReadingLibraryUsing: Sendable {
     func fetchLibrarySnapshot() async throws -> ReadingLibrarySnapshot
     func deleteBook(id: UUID) async throws
     func rescheduleOnAppOpen(bookId: UUID) async throws
     func today() -> Date
 }
 
-protocol BookRegistrationUsing {
+protocol BookRegistrationUsing: Sendable {
     func registerBook(_ input: RegisterBookInput) async throws -> FGUserBook
 }
 

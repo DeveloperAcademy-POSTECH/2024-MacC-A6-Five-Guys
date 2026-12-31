@@ -9,6 +9,7 @@
 import Testing
 
 @Suite("BookPageSettingView 테스트")
+@MainActor
 struct BookPageSettingViewTests {
     @Test("총 페이지가 0이거나 시작 쪽보다 작거나 같으면 진행을 막는다")
     func invalidPageRangeReturnsMessage() {

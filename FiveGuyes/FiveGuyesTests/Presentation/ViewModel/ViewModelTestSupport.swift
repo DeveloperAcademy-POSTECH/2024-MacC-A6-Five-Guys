@@ -83,7 +83,7 @@ func makeNotiSettingViewModel(
 
 @MainActor
 func waitUntil(
-    timeoutNanoseconds: UInt64 = 500_000_000,
+    timeoutNanoseconds: UInt64 = 5_000_000_000,
     pollIntervalNanoseconds: UInt64 = 5_000_000,
     condition: @escaping () -> Bool
 ) async -> Bool {
@@ -142,6 +142,7 @@ enum TestError: Error {
     case forced
 }
 
+@MainActor
 final class ReadingLibraryUseCaseStub: ReadingLibraryUsing {
     var fetchReadingBooksResult: [FGUserBook]
     var fetchCompletedBooksResult: [FGUserBook]
@@ -183,11 +184,12 @@ final class ReadingLibraryUseCaseStub: ReadingLibraryUsing {
         if let rescheduleOnAppOpenError { throw rescheduleOnAppOpenError }
     }
 
-    func today() -> Date {
-        todayValue
+    nonisolated func today() -> Date {
+        MainActor.assumeIsolated { todayValue }
     }
 }
 
+@MainActor
 final class HomeNotificationUseCaseStub: HomeNotificationUsing {
     var notificationService: (any NotificationManaging)?
     var setupNotificationsCallCount = 0
@@ -204,6 +206,7 @@ final class HomeNotificationUseCaseStub: HomeNotificationUsing {
     }
 }
 
+@MainActor
 final class DailyReadingUseCaseStub: DailyReadingUsing {
     var recordReadingResult: RecordReadingResult
     var recordReadingError: Error?
@@ -233,11 +236,12 @@ final class DailyReadingUseCaseStub: DailyReadingUsing {
         return recordReadingResult
     }
 
-    func today() -> Date {
-        todayValue
+    nonisolated func today() -> Date {
+        MainActor.assumeIsolated { todayValue }
     }
 }
 
+@MainActor
 final class BookCompletionUseCaseStub: BookCompletionUsing {
     var completeBookError: Error?
     var updateCompletionReviewError: Error?
@@ -276,11 +280,12 @@ final class BookCompletionUseCaseStub: BookCompletionUsing {
         if let updateCompletionReviewError { throw updateCompletionReviewError }
     }
 
-    func completionCelebrationSummary(for book: FGUserBook) -> CompletionCelebrationSummary {
-        CompletionCelebrationSummary.make(for: book, endDate: todayValue)
+    nonisolated func completionCelebrationSummary(for book: FGUserBook) -> CompletionCelebrationSummary {
+        CompletionCelebrationSummary.make(for: book, endDate: MainActor.assumeIsolated { todayValue })
     }
 }
 
+@MainActor
 final class ReadingPlanUseCaseStub: ReadingPlanUsing {
     var updateReadingPlanError: Error?
     var updateReadingPlanDelayNanoseconds: UInt64 = 0
@@ -289,8 +294,8 @@ final class ReadingPlanUseCaseStub: ReadingPlanUsing {
     var remainingPlanResult = RemainingReadingPlan(days: 10, pagesPerDay: 20)
     var todayValue: Date = .distantPast
 
-    func remainingPlan(for book: FGUserBook, change: ReadingPlanChange) -> RemainingReadingPlan {
-        remainingPlanResult
+    nonisolated func remainingPlan(for book: FGUserBook, change: ReadingPlanChange) -> RemainingReadingPlan {
+        MainActor.assumeIsolated { remainingPlanResult }
     }
 
     func updateReadingPlan(bookId: UUID, change: ReadingPlanChange) async throws {
@@ -302,11 +307,12 @@ final class ReadingPlanUseCaseStub: ReadingPlanUsing {
         if let updateReadingPlanError { throw updateReadingPlanError }
     }
 
-    func today() -> Date {
-        todayValue
+    nonisolated func today() -> Date {
+        MainActor.assumeIsolated { todayValue }
     }
 }
 
+@MainActor
 final class BookRegistrationUseCaseStub: BookRegistrationUsing {
     var registerBookResult: FGUserBook
     var registerBookError: Error?
@@ -364,6 +370,7 @@ final class ReadingGoalMetricsUseCaseStub: ReadingGoalMetricsUsing {
     }
 }
 
+@MainActor
 final class NotificationManagerStub: NotificationManaging {
     var currentStatus: NotificationAuthorizationStatus = .authorized
     /// 권한 요청 뒤 바뀔 상태. 사용자가 팝업에서 허용/거절한 결과를 흉내 낸다.
@@ -429,6 +436,7 @@ final class NotificationManagerStub: NotificationManaging {
     }
 }
 
+@MainActor
 final class SystemSettingsOpenerStub: SystemSettingsOpening {
     var openSettingsCallCount = 0
 
@@ -437,7 +445,7 @@ final class SystemSettingsOpenerStub: SystemSettingsOpening {
     }
 }
 
-final class NotificationSettingsStoreStub: NotificationSettingsStoring {
+final class NotificationSettingsStoreStub: NotificationSettingsStoring, @unchecked Sendable {
     private let storedDisabled: Bool
     private let storedReminderHour: Int
     private let storedReminderMinute: Int

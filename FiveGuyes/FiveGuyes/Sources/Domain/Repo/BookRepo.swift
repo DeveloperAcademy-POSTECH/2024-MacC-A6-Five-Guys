@@ -7,7 +7,7 @@
 
 import Foundation
 
-protocol BookRepo {
+protocol BookRepo: Sendable {
     // MARK: - Basic CRUD Operations
     func fetchBook(by id: UUID) async throws -> FGUserBook
 

@@ -82,6 +82,7 @@ struct NotificationManagerTests {
     }
 
     @Test("권한 조회 중 앱 알림을 끄면 이전 조회 결과로 알림을 재등록하지 않는다")
+    @MainActor
     func updateMorningNotification_whenAppDisabledDuringAuthorization_doesNotAddRequest() async {
         let notificationCenter = UserNotificationCenterStub()
         let authorizationGate = AsyncGate()
@@ -235,7 +236,7 @@ private struct FixedReadingDateProvider: ReadingDateProviding {
     }
 }
 
-private final class UserNotificationCenterStub: UserNotificationCentering {
+private final class UserNotificationCenterStub: UserNotificationCentering, @unchecked Sendable {
     var authorizationStatus: UNAuthorizationStatus = .authorized
     var requestAuthorizationGate: AsyncGate?
 
@@ -270,7 +271,7 @@ private final class UserNotificationCenterStub: UserNotificationCentering {
     }
 }
 
-private final class MutableNotificationSettingsStoreStub: NotificationSettingsStoring {
+private final class MutableNotificationSettingsStoreStub: NotificationSettingsStoring, @unchecked Sendable {
     var disabled: Bool
     private let reminderHour: Int
     private let reminderMinute: Int

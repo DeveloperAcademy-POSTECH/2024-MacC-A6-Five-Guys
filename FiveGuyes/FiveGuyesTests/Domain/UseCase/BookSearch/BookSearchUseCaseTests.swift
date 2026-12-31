@@ -10,6 +10,7 @@ import Foundation
 import Testing
 
 @Suite("BookSearchUseCase 테스트")
+@MainActor
 struct BookSearchUseCaseTests {
     @Test("검색 결과를 반환한다")
     func fetchBooksReturnsProviderResult() async throws {

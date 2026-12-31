@@ -15,8 +15,8 @@ struct ReadingDateEditView: View {
 
     @State private var viewModel: ReadingDateEditViewModel
     @State private var readingDateSettingViewModel: ReadingDateSettingViewModel
-    @StateObject private var calendarCellModel: CalendarCellModel
-    @StateObject private var toastViewModel = ToastViewModel()
+    @State private var calendarCellModel: CalendarCellModel
+    @State private var toastViewModel = ToastViewModel()
     @State private var isEditingEndPage = false
     @State private var isEndPageFieldFocused = false
     @State private var availableHeight: CGFloat?
@@ -53,7 +53,7 @@ struct ReadingDateEditView: View {
         _readingDateSettingViewModel = State(initialValue: readingDateSettingViewModel)
 
         if let calendarCellModel {
-            self._calendarCellModel = StateObject(wrappedValue: calendarCellModel)
+            self._calendarCellModel = State(initialValue: calendarCellModel)
             return
         }
 
@@ -65,7 +65,7 @@ struct ReadingDateEditView: View {
             excludedDates: userSettings.excludedReadingDays,
             isConfirmed: false
         )
-        self._calendarCellModel = StateObject(wrappedValue: defaultCalendarCellModel)
+        self._calendarCellModel = State(initialValue: defaultCalendarCellModel)
     }
 
     var body: some View {

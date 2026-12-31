@@ -17,7 +17,7 @@ struct BookPageSettingView: View {
     @State private var isStartPageFieldFoucsed: Bool = false
     @State private var isEndPageFieldFoucsed: Bool = true
 
-    @StateObject private var toastViewModel = ToastViewModel()
+    @State private var toastViewModel = ToastViewModel()
 
     var body: some View {
         let title = bookSettingInputModel.selectedBook?.title ?? "제목 없음"

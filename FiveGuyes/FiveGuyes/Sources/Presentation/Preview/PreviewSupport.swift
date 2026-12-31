@@ -76,6 +76,7 @@ private final class PreviewBookStore {
     }
 }
 
+@MainActor
 final class PreviewBookUseCaseStub: ReadingLibraryUsing,
     HomeNotificationUsing,
     DailyReadingUsing,
@@ -189,7 +190,7 @@ final class PreviewBookUseCaseStub: ReadingLibraryUsing,
         store.readingBooks[index].userSettings = change.applied(to: store.readingBooks[index].userSettings)
     }
 
-    func remainingPlan(for book: FGUserBook, change: ReadingPlanChange) -> RemainingReadingPlan {
+    nonisolated func remainingPlan(for book: FGUserBook, change: ReadingPlanChange) -> RemainingReadingPlan {
         ReadingScheduleCalculator().remainingPlan(
             settings: change.applied(to: book.userSettings),
             progress: book.readingProgress,
@@ -197,11 +198,11 @@ final class PreviewBookUseCaseStub: ReadingLibraryUsing,
         )
     }
 
-    func completionCelebrationSummary(for book: FGUserBook) -> CompletionCelebrationSummary {
+    nonisolated func completionCelebrationSummary(for book: FGUserBook) -> CompletionCelebrationSummary {
         CompletionCelebrationSummary.make(for: book, endDate: todayProvider.today())
     }
 
-    func today() -> Date {
+    nonisolated func today() -> Date {
         todayProvider.today()
     }
 }
@@ -225,10 +226,11 @@ final class PreviewNotificationManager: NotificationManaging {
     func updateMorningNotification(for readingBook: FGUserBook) async {}
 }
 
-final class PreviewNotificationSettingsStore: NotificationSettingsStoring {
-    private var isDisabled: Bool
-    private var reminderHour: Int
-    private var reminderMinute: Int
+/// 처음 정한 설정만 돌려준다. 프리뷰에서 바꾼 값은 저장하지 않는다.
+struct PreviewNotificationSettingsStore: NotificationSettingsStoring {
+    private let isDisabled: Bool
+    private let reminderHour: Int
+    private let reminderMinute: Int
 
     init(isDisabled: Bool = false, reminderHour: Int = 9, reminderMinute: Int = 0) {
         self.isDisabled = isDisabled
@@ -236,18 +238,13 @@ final class PreviewNotificationSettingsStore: NotificationSettingsStoring {
         self.reminderMinute = reminderMinute
     }
 
-    func saveNotificationDisabled(_ isNotificationDisabled: Bool) {
-        isDisabled = isNotificationDisabled
-    }
+    func saveNotificationDisabled(_ isNotificationDisabled: Bool) {}
 
     func fetchNotificationDisabled() -> Bool {
         isDisabled
     }
 
-    func saveNotificationTime(hour: Int, minute: Int) {
-        reminderHour = hour
-        reminderMinute = minute
-    }
+    func saveNotificationTime(hour: Int, minute: Int) {}
 
     func fetchNotificationReminderTime() -> (hour: Int, minute: Int) {
         (reminderHour, reminderMinute)

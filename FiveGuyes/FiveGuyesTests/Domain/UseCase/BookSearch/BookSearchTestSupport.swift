@@ -7,6 +7,7 @@
 
 @testable import FiveGuyes
 
+@MainActor
 final class BookSearchProviderStub: BookSearchProviding, BookPageCountProviding {
     var fetchBooksResult: [BookSearchItem] = []
     var fetchBookTotalPagesResult: Int? = 0

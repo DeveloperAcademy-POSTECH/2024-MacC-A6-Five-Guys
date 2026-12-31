@@ -8,7 +8,7 @@
 import SwiftUI
 
 struct ToastView: View {
-    @ObservedObject var viewModel: ToastViewModel
+    let viewModel: ToastViewModel
 
     var body: some View {
         ZStack {
@@ -32,7 +32,7 @@ struct ToastView: View {
 }
 
 struct ToastTestView: View {
-    @StateObject private var toastViewModel = ToastViewModel()
+    @State private var toastViewModel = ToastViewModel()
 
     var body: some View {
         ZStack {
