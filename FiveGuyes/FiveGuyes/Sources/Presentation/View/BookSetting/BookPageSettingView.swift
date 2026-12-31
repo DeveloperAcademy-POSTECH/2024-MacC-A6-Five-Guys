@@ -111,7 +111,7 @@ struct BookPageSettingView: View {
         bookSettingInputModel.setPageRange(start: startPage, end: targetEndPage)
 
         dismissKeyboard()
-        pageModel.nextPage()
+        pageModel.nextPage(from: .bookPageSetting)
     }
 
     /// 시작 페이지와 마지막 페이지의 입력값을 검증하여, 오류가 있으면 에러 메시지를 반환합니다.
