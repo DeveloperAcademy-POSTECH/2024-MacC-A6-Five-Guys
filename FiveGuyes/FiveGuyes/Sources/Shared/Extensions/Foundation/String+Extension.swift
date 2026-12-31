@@ -8,41 +8,32 @@
 import Foundation
 
 extension String {
+    /// 목적격 조사 "을/를"을 고른다.
     func postPositionParticle() -> String {
-        guard let lastCharacter = self.last else { return "를" }
+        endsWithFinalConsonant ? "을" : "를"
+    }
 
-        guard let unicodeValue = UnicodeScalar(String(lastCharacter))?.value else { return "를" }
+    /// 보조사 "은/는"을 고른다.
+    func subjectParticle() -> String {
+        endsWithFinalConsonant ? "은" : "는"
+    }
+
+    /// 마지막 글자를 읽었을 때 받침이 있는지. 숫자는 한자어로 읽고, 알파벳은 l·m·n·r로 끝날 때만 받침으로 본다.
+    private var endsWithFinalConsonant: Bool {
+        guard let lastCharacter = self.last,
+              let unicodeValue = UnicodeScalar(String(lastCharacter))?.value else { return false }
 
         if lastCharacter.isNumber, let lastDigit = Int(String(lastCharacter)) {
-            let numbersWithFinalConsonant = [0, 1, 3, 6, 7, 8]
-            return numbersWithFinalConsonant.contains(lastDigit) ? "을" : "를"
+            // 영, 일, 삼, 육, 칠, 팔
+            return [0, 1, 3, 6, 7, 8].contains(lastDigit)
         }
 
         if unicodeValue < 0xAC00 || unicodeValue > 0xD7A3 {
-            let lastLowercased = lastCharacter.lowercased()
-            let koreanConsonantAlphabets = ["l", "m", "n", "r"]
-            return koreanConsonantAlphabets.contains(lastLowercased) ? "을" : "를"
+            return ["l", "m", "n", "r"].contains(lastCharacter.lowercased())
         }
 
-        let finalConsonant = (unicodeValue - 0xAC00) % 28
-        return finalConsonant > 0 ? "을" : "를"
+        return (unicodeValue - 0xAC00) % 28 > 0
     }
-
-    /// 문자열의 마지막 글자(영어라면 발음)에 따라 '은' 또는 '는'을 반환
-        func subjectParticle() -> String {
-            guard let lastCharacter = self.last else { return "는" }
-
-            guard let unicodeValue = UnicodeScalar(String(lastCharacter))?.value else { return "는" }
-
-            if unicodeValue < 0xAC00 || unicodeValue > 0xD7A3 {
-                let lastLowercased = lastCharacter.lowercased()
-                let koreanConsonantAlphabets = ["l", "m", "n", "r"]
-                return koreanConsonantAlphabets.contains(lastLowercased) ? "은" : "는"
-            }
-
-            let finalConsonant = (unicodeValue - 0xAC00) % 28
-            return finalConsonant > 0 ? "은" : "는"
-        }
 
     func removingParenthesesContent() -> String {
          return self.replacingOccurrences(of: "\\(.*?\\)", with: "", options: .regularExpression)
