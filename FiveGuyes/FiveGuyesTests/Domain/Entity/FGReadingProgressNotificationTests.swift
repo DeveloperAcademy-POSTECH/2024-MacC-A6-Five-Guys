@@ -28,7 +28,8 @@ struct FGReadingProgressNotificationTests {
     }
 
     @Test("findNextReadingPages는 일정이 다음 독서일에 배정한 분량을 돌려준다")
-    func findNextReadingPages_usesScheduledTargetOfNextReadingDay() {
+    func findNextReadingPages_d9_usesScheduledTargetOfNextReadingDay() {
+        let settings = makeSettings(targetEndPage: 300, targetEndDate: makeDate("2025-01-10"))
         let progress = FGReadingProgress(
             dailyReadingRecords: [
                 "2025-01-03": ReadingRecord(targetPages: 120, pagesRead: 120),
@@ -39,11 +40,12 @@ struct FGReadingProgressNotificationTests {
             lastReadPage: 120
         )
 
-        #expect(progress.findNextReadingPages(today: makeDate("2025-01-03")) == 30)
+        #expect(progress.findNextReadingPages(for: settings, today: makeDate("2025-01-03")) == 30)
     }
 
     @Test("findNextReadingPages는 쉬는 날을 건너뛴 다음 독서일의 분량을 돌려준다")
-    func findNextReadingPages_skipsRestDays() {
+    func findNextReadingPages_d9_skipsRestDays() {
+        let settings = makeSettings(targetEndPage: 300, targetEndDate: makeDate("2025-01-10"))
         let progress = FGReadingProgress(
             dailyReadingRecords: [
                 "2025-01-03": ReadingRecord(targetPages: 120, pagesRead: 120),
@@ -53,11 +55,12 @@ struct FGReadingProgressNotificationTests {
             lastReadPage: 120
         )
 
-        #expect(progress.findNextReadingPages(today: makeDate("2025-01-03")) == 45)
+        #expect(progress.findNextReadingPages(for: settings, today: makeDate("2025-01-03")) == 45)
     }
 
     @Test("findNextReadingPages는 다음 독서일이 없으면 1쪽으로 한다")
-    func findNextReadingPages_fallbacksWithoutNextReadingDay() {
+    func findNextReadingPages_d9_fallbacksWithoutNextReadingDay() {
+        let settings = makeSettings(targetEndPage: 300, targetEndDate: makeDate("2025-01-10"))
         let progress = FGReadingProgress(
             dailyReadingRecords: [
                 "2025-01-03": ReadingRecord(targetPages: 300, pagesRead: 300)
@@ -66,20 +69,22 @@ struct FGReadingProgressNotificationTests {
             lastReadPage: 300
         )
 
-        #expect(progress.findNextReadingPages(today: makeDate("2025-01-03")) == 1)
+        #expect(progress.findNextReadingPages(for: settings, today: makeDate("2025-01-03")) == 1)
     }
 
     @Test("findNextReadingPages는 배정된 목표가 읽은 쪽보다 크지 않으면 1쪽으로 한다")
-    func findNextReadingPages_clampsToOnePage() {
+    func findNextReadingPages_d9_clampsToOnePage() {
+        let settings = makeSettings(targetEndPage: 300, targetEndDate: makeDate("2025-01-10"))
         let progress = FGReadingProgress(
             dailyReadingRecords: [
+                "2025-01-03": ReadingRecord(targetPages: 120, pagesRead: 120),
                 "2025-01-04": ReadingRecord(targetPages: 120, pagesRead: 0)
             ],
             lastReadDate: makeDate("2025-01-03"),
             lastReadPage: 120
         )
 
-        #expect(progress.findNextReadingPages(today: makeDate("2025-01-03")) == 1)
+        #expect(progress.findNextReadingPages(for: settings, today: makeDate("2025-01-03")) == 1)
     }
 
     @Test(
@@ -94,7 +99,7 @@ struct FGReadingProgressNotificationTests {
             ReadingScenario(name: "낮게 고쳐 기록", totalPages: 100, days: 10, restDays: [], pagesReadByDay: [40, 20, 30, 40, 50, 60, 70, 80, 90])
         ]
     )
-    func findNextReadingPages_matchesAppAmountOnThatDay(scenario: ReadingScenario) throws {
+    func findNextReadingPages_d9_matchesAppAmountOnThatDay(scenario: ReadingScenario) throws {
         let calculator = ReadingScheduleCalculator()
         let startDate = makeDate("2025-01-01")
         var settings = FGUserSetting(
@@ -118,7 +123,7 @@ struct FGReadingProgressNotificationTests {
             settings = result.updatedSettings ?? settings
 
             guard let nextReadingDay = progress.findNextReadingDay(today: today) else { continue }
-            let notifiedPages = progress.findNextReadingPages(today: today)
+            let notifiedPages = progress.findNextReadingPages(for: settings, today: today)
 
             // 그날 앱을 열면 보이는 목표 쪽까지의 분량
             let reopened = try calculator.rescheduleOnAppOpen(settings: settings, progress: progress, today: nextReadingDay)
@@ -131,8 +136,39 @@ struct FGReadingProgressNotificationTests {
         #expect(comparedCount > 0)
     }
 
+    @Test("홈을 거치지 않고 밀린 일정으로 예약해도 앱을 열었을 때의 오늘 분량과 같다")
+    func findNextReadingPages_d9_reschedulesMissedDaysFirst() throws {
+        // 90쪽을 3일에 읽기로 하고 첫날을 놓친 뒤, 둘째 날 알림 설정에서 다시 예약하는 상황
+        let settings = makeSettings(targetEndPage: 90, targetEndDate: makeDate("2025-01-03"))
+        let progress = try ReadingScheduleCalculator().createInitialSchedule(settings: settings)
+
+        #expect(progress.findNextReadingPages(for: settings, today: makeDate("2025-01-02")) == 45)
+    }
+
+    @Test("시작 쪽보다 앞을 기록했으면 시작 쪽부터 센다", arguments: [-1, Int.min])
+    func findNextReadingPages_d9_countsFromStartPage(lastReadPage: Int) {
+        // 51~60쪽을 내일부터 읽기로 하고, 시작일 전에 잘못된 쪽을 기록한 상황
+        let settings = FGUserSetting(
+            startPage: 51,
+            targetEndPage: 60,
+            startDate: makeDate("2025-01-04"),
+            targetEndDate: makeDate("2025-01-07"),
+            excludedReadingDays: []
+        )
+        let progress = FGReadingProgress(
+            dailyReadingRecords: [
+                "2025-01-03": ReadingRecord(targetPages: 0, pagesRead: lastReadPage),
+                "2025-01-04": ReadingRecord(targetPages: 52, pagesRead: 0)
+            ],
+            lastReadDate: makeDate("2025-01-03"),
+            lastReadPage: lastReadPage
+        )
+
+        #expect(progress.findNextReadingPages(for: settings, today: makeDate("2025-01-03")) == 2)
+    }
+
     @Test("NotificationType.morning은 페이지 계산 결과를 제목에 반영하고 dateContent는 다음 독서일을 반환한다")
-    func notificationType_usesTodayForTitleAndDate() {
+    func notificationType_d9_usesTodayForTitleAndDate() {
         let settings = makeSettings(targetEndPage: 300, targetEndDate: makeDate("2025-01-10"))
         let progress = FGReadingProgress(
             dailyReadingRecords: [
@@ -158,7 +194,8 @@ struct FGReadingProgressNotificationTests {
         let notificationType = NotificationType.morning(readingBook: book)
         let today = makeDate("2025-01-03")
 
-        let (title, _) = notificationType.descriptionContent(today: today)
+        // 제목은 후보 중에서 무작위로 뽑히므로, 모든 후보가 나올 만큼 뽑아 비교한다.
+        let titles = Set((0..<200).map { _ in notificationType.descriptionContent(today: today).title })
         let scheduledDate = notificationType.dateContent(today: today)
 
         let expectedTitles: Set<String> = [
@@ -167,7 +204,7 @@ struct FGReadingProgressNotificationTests {
             "20쪽으로 오늘을 시작해요!"
         ]
 
-        #expect(expectedTitles.contains(title))
+        #expect(titles == expectedTitles)
         #expect(scheduledDate == makeDate("2025-01-04"))
     }
 
