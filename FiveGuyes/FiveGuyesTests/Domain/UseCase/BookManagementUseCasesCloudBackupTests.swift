@@ -184,6 +184,9 @@ private final class ArrivingChangeRepo: BookRepo {
 
     func addBook(_ book: FGUserBook) async throws { try await base.addBook(book) }
     func updateBook(_ book: FGUserBook) async throws { try await base.updateBook(book) }
+    func updateBook(_ book: FGUserBook, ifUnchangedFrom original: FGUserBook) async throws {
+        try await base.updateBook(book, ifUnchangedFrom: original)
+    }
     func deleteBook(by id: UUID) async throws { try await base.deleteBook(by: id) }
     func getCompletedBooks() async throws -> [FGUserBook] { try await base.getCompletedBooks() }
     func getReadingBooks() async throws -> [FGUserBook] { try await base.getReadingBooks() }

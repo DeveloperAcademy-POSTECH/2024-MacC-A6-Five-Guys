@@ -155,7 +155,7 @@ func submit() async -> Destination?     // 화면 이동: 판단 결과만 반�
 
 - Foundation의 값 타입과 계산(`Date`, `Calendar`, `UUID` 등)만 쓴다. Foundation 외 프레임워크(`os` 포함)는 import하지 않는다.
 - 저장·네트워크·앱 환경 API(`UserDefaults`, `URLSession`, `FileManager`, `Bundle` 등)는 Repository나 Service로 요구한다. 이 API를 쓰는 구현은 Data·Platform에 둔다.
-- 책을 읽고 고쳐 저장하는 UseCase 메서드는 `@MainActor`로 둔다. `BookRepo`도 메인 액터에 있어 그 사이에 다른 저장이 끼어들지 못한다. 그러지 않으면 iCloud에서 막 받은 기록을 먼저 읽어 둔 값으로 덮을 수 있다.
+- 책을 읽고 고쳐 저장하는 UseCase 메서드는 `@MainActor`로 둔다. `BookRepo`도 메인 액터에 있어 그 사이에 다른 저장이 끼어들지 못한다. 그러지 않으면 iCloud에서 막 받은 기록을 먼저 읽어 둔 값으로 덮을 수 있다. 앱을 열 때처럼 여러 책을 계산해 화면을 막는 작업은 메인 액터 밖에서 계산하고 `updateBook(_:ifUnchangedFrom:)`으로 저장한다.
 
 ### Platform
 

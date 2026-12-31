@@ -216,6 +216,7 @@ private final class SettingsUpdateFailingOnceRepo: BookRepo {
     func fetchBook(by id: UUID) async throws -> FGUserBook { book }
     func addBook(_ book: FGUserBook) async throws {}
     func updateBook(_ book: FGUserBook) async throws {}
+    func updateBook(_ book: FGUserBook, ifUnchangedFrom original: FGUserBook) async throws {}
     func deleteBook(by id: UUID) async throws {}
     func getCompletedBooks() async throws -> [FGUserBook] { [] }
     func getReadingBooks() async throws -> [FGUserBook] { [] }

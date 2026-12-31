@@ -40,6 +40,11 @@ final class BackupTrackingBookRepo: BookRepo {
         trackStoredBook(id: book.id)
     }
 
+    func updateBook(_ book: FGUserBook, ifUnchangedFrom original: FGUserBook) async throws {
+        try await base.updateBook(book, ifUnchangedFrom: original)
+        trackStoredBook(id: book.id)
+    }
+
     func deleteBook(by id: UUID) async throws {
         tracker.bookWillBeDeleted(id: id)
         do {

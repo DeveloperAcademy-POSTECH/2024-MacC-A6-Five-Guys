@@ -15,6 +15,8 @@ protocol BookRepo: Sendable {
 
     func addBook(_ book: FGUserBook) async throws
     func updateBook(_ book: FGUserBook) async throws
+    /// 저장된 책이 `original`과 같을 때만 저장한다. 읽은 뒤 다른 변경이 저장됐으면 그 변경을 덮지 않고 그대로 둔다.
+    func updateBook(_ book: FGUserBook, ifUnchangedFrom original: FGUserBook) async throws
     func deleteBook(by id: UUID) async throws
 
     // MARK: - Filtering Operations

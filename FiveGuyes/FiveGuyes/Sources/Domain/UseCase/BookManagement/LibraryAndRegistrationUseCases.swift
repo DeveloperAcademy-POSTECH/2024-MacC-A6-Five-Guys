@@ -101,7 +101,6 @@ struct RescheduleOnAppOpenUseCase {
     let scheduleCalculator: ReadingScheduleCalculator
     let timeZoneProvider: any ReadingTimeZoneProviding
 
-    @MainActor
     func execute(bookId: UUID, today: Date) async throws {
         let currentBook = try await repo.fetchBook(by: bookId)
 
@@ -124,7 +123,8 @@ struct RescheduleOnAppOpenUseCase {
             completionStatus: currentBook.completionStatus
         )
 
-        try await repo.updateBook(updatedBook)
+        // 계산하는 사이 iCloud에서 새 기록을 받았을 수 있다.
+        try await repo.updateBook(updatedBook, ifUnchangedFrom: currentBook)
     }
 }
 

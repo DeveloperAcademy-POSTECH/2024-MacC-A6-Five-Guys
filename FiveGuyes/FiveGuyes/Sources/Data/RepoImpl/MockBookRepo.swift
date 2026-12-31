@@ -31,6 +31,11 @@ final class MockBookRepo: BookRepo {
         books[index] = book
     }
 
+    func updateBook(_ book: FGUserBook, ifUnchangedFrom original: FGUserBook) async throws {
+        guard try await fetchBook(by: book.id) == original else { return }
+        try await updateBook(book)
+    }
+
     func deleteBook(by id: UUID) async throws {
         books.removeAll { $0.id == id }
     }
