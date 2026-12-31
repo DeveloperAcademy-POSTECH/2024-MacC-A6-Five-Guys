@@ -58,6 +58,8 @@ final class MainHomeViewModel {
         let libraryRevision = cloudBackupUseCase.status.libraryRevision
         do {
             let bookLists = try await readingLibraryUseCase.fetchLibrarySnapshot()
+            // 취소된 조회가 늦게 끝나면 새로 읽은 목록을 덮어쓰므로 버린다.
+            guard !Task.isCancelled else { return }
 
             self.loadedLibraryRevision = libraryRevision
             self.readingBooks = bookLists.readingBooks
@@ -106,7 +108,7 @@ final class MainHomeViewModel {
         hasEnteredBackground = true
     }
 
-    /// 백그라운드에서 돌아왔을 때 홈의 책과 오늘 분량, 알림을 다시 맞춘다.
+    /// 백그라운드에서 돌아왔을 때 홈의 책과 오늘 분량을 다시 맞춘다. 알림은 호출한 쪽에서 이어서 맞춘다.
     ///
     /// - Parameter isHomeVisible: 홈이 화면에 보이는지. 다른 화면이 위에 있으면 홈으로 돌아올 때 다시 읽으므로 건너뛴다.
     /// - Returns: 다시 읽었으면 목표일이 지난 책 목록, 건너뛰었으면 `nil`.
@@ -116,9 +118,7 @@ final class MainHomeViewModel {
         guard isHomeVisible else { return nil }
 
         await loadBooks()
-        let overdueBooks = await rescheduleOnAppOpen()
-        await setupNotificationsForCurrentBook()
-        return overdueBooks
+        return await rescheduleOnAppOpen()
     }
 
     func setupNotificationsForCurrentBook() async {
