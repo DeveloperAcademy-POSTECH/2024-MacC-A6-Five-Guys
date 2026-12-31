@@ -17,10 +17,12 @@ struct MainHomeView: View {
     let mainAlertMessage = "삭제 후에는 복원할 수 없어요"
 
     @Environment(NavigationCoordinator.self) var navigationCoordinator: NavigationCoordinator
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var viewModel: MainHomeViewModel
     @State private var topSafeAreaInset: CGFloat = 0
     @State private var showReadingBookAlert = false
+    @State private var isHomeVisible = false
 
     @State private var activeBookID: UUID?
     @State private var selectedBookIndex: Int?
@@ -147,6 +149,22 @@ struct MainHomeView: View {
         }
         .onAppear {
             calculateTopSafeAreaInset()
+            isHomeVisible = true
+        }
+        .onDisappear {
+            isHomeVisible = false
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            switch newPhase {
+            case .background:
+                viewModel.noteAppEnteredBackground()
+            case .active:
+                Task {
+                    await refreshAfterReturningToForeground()
+                }
+            default:
+                break
+            }
         }
         .task {
             await initializeHomeData()
@@ -355,14 +373,26 @@ struct MainHomeView: View {
     @MainActor
     private func reassignReadingSchedules() async {
         let overdueBooks = await viewModel.rescheduleOnAppOpen()
-        guard !overdueBooks.isEmpty else { return }
+        pushUnfinishReading(for: overdueBooks)
+    }
 
+    private func pushUnfinishReading(for overdueBooks: [FGUserBook]) {
         for book in overdueBooks {
             navigationCoordinator.push(
                 .unfinishReading(book: book),
                 allowDuplicateRoute: true
             )
         }
+    }
+
+    /// 앱을 켜 둔 채 날짜가 바뀐 뒤 돌아오면 `.task`가 다시 돌지 않으므로 여기서 다시 읽는다.
+    @MainActor
+    private func refreshAfterReturningToForeground() async {
+        guard let overdueBooks = await viewModel.refreshAfterReturningToForeground(
+            isHomeVisible: isHomeVisible
+        ) else { return }
+
+        pushUnfinishReading(for: overdueBooks)
     }
 
     private func initializeActiveBookID() {
