@@ -482,12 +482,12 @@ struct SwiftDataBookRepoTests {
             "2025-01-09": ReadingRecord(targetPages: 10, pagesRead: 10, timeZoneID: "Asia/Seoul"),
             "2025-01-10": ReadingRecord(targetPages: 20, pagesRead: 20, timeZoneID: "Asia/Seoul")
         ]
-        // 2025-01-10 독서일의 시작과 끝 근처(UTC로 앞뒤 14시간). 테스트를 어느 시간대에서 돌려도
-        // 둘 중 하나는 지금 시간대에서 1월 10일이 아닌 날짜로 읽힌다.
+        // 테스트를 어느 시간대(UTC-12~+14)에서 돌려도 셋 중 하나는 지금 시간대에서
+        // 1월 10일보다 정확히 하루 이르거나 늦은 날짜로 읽힌다.
         let lastReadDates = [
             makeUTCDate(year: 2025, month: 1, day: 9, hour: 10),
             makeUTCDate(year: 2025, month: 1, day: 10, hour: 0),
-            makeUTCDate(year: 2025, month: 1, day: 11, hour: 14)
+            makeUTCDate(year: 2025, month: 1, day: 11, hour: 9)
         ]
 
         for lastReadDate in lastReadDates {

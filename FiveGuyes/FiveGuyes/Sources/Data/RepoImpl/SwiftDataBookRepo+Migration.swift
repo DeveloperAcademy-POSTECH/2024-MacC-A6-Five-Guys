@@ -11,7 +11,7 @@ import SwiftData
 extension SwiftDataBookRepo {
     /// 저장된 읽기 기록의 값(쪽수, `timeZoneID`)과 설정의 날짜 키를 정리합니다.
     ///
-    /// 기록의 날짜 키는 옮기지 않습니다. 배포한 모든 버전이 키를 기기 시간대의 독서일로 저장했고,
+    /// 기록의 날짜 키는 옮기지 않습니다. 배포한 모든 버전이 키를 기기 시간대의 날짜로 저장했고,
     /// `lastReadDate`를 지금 시간대로 다시 계산해 키와 비교하면 시간대가 바뀔 때 멀쩡한 기록이 하루 옮겨집니다(ADR-0010).
     static func runMigrationPipelineIfNeeded(using dependencies: MigrationDependencies) throws {
         let swiftDataBooks = try fetchBooksForMigration(using: dependencies)
