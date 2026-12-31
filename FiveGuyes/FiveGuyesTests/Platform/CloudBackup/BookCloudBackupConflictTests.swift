@@ -185,6 +185,56 @@ struct BookCloudBackupConflictTests {
         #expect(phone.engine.pendingIDs.isEmpty)
     }
 
+    @Test("백업이 알지 못한 수정도 서버의 이전 기록으로 덮지 않는다")
+    func untrackedEdit_isNotOverwrittenByOlderRecord() async throws {
+        let (phone, pad) = try await makeDevices()
+        phone.now += 10
+        try await phone.editReview(book.id, "이전")
+        await phone.sync()
+        pad.now += 20
+        try await editWithoutTracking(pad, review: "놓친 수정")
+
+        await pad.sync()
+
+        #expect(try pad.book(book.id)?.completionStatus.reviewAfterCompletion == "놓친 수정")
+        #expect(try server.payload(of: book.id)?.review == "놓친 수정")
+    }
+
+    @Test("장부가 모르는 내용을 올려도 같은 책을 되풀이해 올리지 않는다")
+    func untrackedEditWhilePending_isSentOnce() async throws {
+        let (phone, _) = try await makeDevices()
+        try await phone.editReview(book.id, "대기")
+        try await editWithoutTracking(phone, review: "놓친 수정")
+        let savedCount = server.savedCount
+
+        for _ in 0..<3 { await phone.engine.send() }
+
+        #expect(server.savedCount == savedCount + 1)
+        #expect(phone.engine.pendingIDs.isEmpty)
+    }
+
+    @Test("보내는 동안 고친 뒤 지운 책은 이어서 서버에서도 지운다")
+    func editThenDeleteWhileSending_deletesNext() async throws {
+        let (phone, _) = try await makeDevices()
+        phone.now += 10
+        try await phone.editReview(book.id, "처음")
+        try await phone.engine.send(whileSending: {
+            phone.now += 10
+            try await phone.editReview(book.id, "바꿈")
+            try await phone.repo.deleteBook(by: book.id)
+        })
+        await phone.engine.send()
+
+        #expect(server.records[book.id] == nil)
+    }
+
+    private func editWithoutTracking(_ device: BackupTestDevice, review: String) async throws {
+        try await device.localRepo.updateCompletionStatus(
+            bookId: book.id,
+            status: FGCompletionStatus(isCompleted: true, reviewAfterCompletion: review)
+        )
+    }
+
     @Test("사용자가 고친 시각은 저장하자마자 장부에 적는다")
     func userEdit_isRecordedImmediately() async throws {
         let (phone, _) = try await makeDevices()

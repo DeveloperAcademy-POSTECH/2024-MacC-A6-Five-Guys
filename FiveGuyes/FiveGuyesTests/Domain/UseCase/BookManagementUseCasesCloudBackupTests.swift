@@ -107,17 +107,32 @@ extension BookManagementUseCasesTests {
     func recordReading_changedSinceShown_keepsNewerState() async throws {
         let device = try BackupTestDevice(server: FakeBackupServer())
         let progressed = createTestBook()
+        let reread = createTestBook()
         let completed = createTestBook()
-        for book in [progressed, completed] { try await device.repo.addBook(book) }
+        for book in [progressed, reread, completed] { try await device.repo.addBook(book) }
         let useCase = makeDailyReadingUseCase(
             repo: device.repo,
             notificationScheduler: NotificationSchedulerSpy(),
             todayProvider: ReadingDateProviderStub(todayValue: makeDate("2025-01-05"))
         )
         _ = try await useCase.recordReading(bookId: progressed.id, pagesRead: 120)
+        // 마지막 쪽은 그대로지만 오늘 기록이 생긴 책
+        var records = reread.readingProgress.dailyReadingRecords
+        records["2025-01-05"] = ReadingRecord(targetPages: 10, pagesRead: reread.readingProgress.lastReadPage + 5)
+        try await device.repo.updateBook(FGUserBook(
+            id: reread.id,
+            bookMetaData: reread.bookMetaData,
+            userSettings: reread.userSettings,
+            readingProgress: FGReadingProgress(
+                dailyReadingRecords: records,
+                lastReadDate: makeDate("2025-01-05"),
+                lastReadPage: reread.readingProgress.lastReadPage
+            ),
+            completionStatus: reread.completionStatus
+        ))
         try await device.editReview(completed.id, "다른 기기에서 쓴 소감")
 
-        for book in [progressed, completed] {
+        for book in [progressed, reread, completed] {
             let result = try await useCase.recordReading(bookId: book.id, pagesRead: 80, shownBook: book)
             guard case .changedSinceShown = result else {
                 Issue.record("Expected .changedSinceShown, got \(result)")
@@ -126,6 +141,7 @@ extension BookManagementUseCasesTests {
         }
 
         #expect(try device.book(progressed.id)?.readingProgress.lastReadPage == 120)
+        #expect(try device.book(reread.id)?.readingProgress.lastReadPage == reread.readingProgress.lastReadPage)
         #expect(try device.book(completed.id)?.readingProgress.lastReadPage == completed.readingProgress.lastReadPage)
     }
 

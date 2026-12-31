@@ -103,9 +103,7 @@ struct RecordReadingUseCase {
         shownBook: FGUserBook?
     ) async throws -> RecordReadingResult {
         let currentBook = try await repo.fetchBook(by: bookId)
-        if let shownBook,
-           shownBook.readingProgress.lastReadPage != currentBook.readingProgress.lastReadPage
-            || shownBook.completionStatus.isCompleted != currentBook.completionStatus.isCompleted {
+        if let shownBook, !hasSameReading(shownBook, currentBook) {
             return .changedSinceShown
         }
         let activeTimeZoneID = timeZoneProvider.currentTimeZoneID()
@@ -160,6 +158,16 @@ struct RecordReadingUseCase {
         }
 
         return .recorded(updatedBook: updatedBook)
+    }
+
+    /// 자동 재분배로 바뀌는 목표 쪽수는 보지 않습니다.
+    private func hasSameReading(_ lhs: FGUserBook, _ rhs: FGUserBook) -> Bool {
+        func pagesRead(_ book: FGUserBook) -> [String: Int] {
+            book.readingProgress.dailyReadingRecords.mapValues(\.pagesRead).filter { $0.value > 0 }
+        }
+        return lhs.readingProgress.lastReadPage == rhs.readingProgress.lastReadPage
+            && pagesRead(lhs) == pagesRead(rhs)
+            && lhs.completionStatus.isCompleted == rhs.completionStatus.isCompleted
     }
 
     private func logReadingRecorded(previousBook: FGUserBook, pagesRead: Int) {
