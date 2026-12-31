@@ -68,22 +68,9 @@ struct WeeklyProgressCalendar: View {
                     .stroke(Color.Separators.green, lineWidth: 1)
             }
             .scrollTargetBehavior(.paging)
-            .onAppear {
-                allWeekStartDates = userBook.userSettings.weeklyStartDates(today: today)
-
-                let todayWeekIndex = allWeekStartDates.firstIndex {
-                    return Calendar.app.isDate(today, equalTo: $0, toGranularity: .weekOfYear)
-                }
-
-                if let todayWeekIndex {
-                    currentWeekPageIndex = todayWeekIndex
-                }
-
-                calculateLastWeekAndDayIndex(
-                    totalWeeks: allWeekStartDates.count,
-                    targetEndDate: userBook.userSettings.targetEndDate
-                )
-            }
+            .onAppear(perform: updateWeeks)
+            // 계획을 수정하고 홈으로 돌아오면 화면이 나타난 뒤에 새 기간이 들어온다.
+            .onChange(of: userBook.userSettings, updateWeeks)
             .onChange(of: currentWeekPageIndex) {
                 DispatchQueue.main.async {
                     proxy.scrollTo(currentWeekPageIndex, anchor: .center)
@@ -258,6 +245,24 @@ struct WeeklyProgressCalendar: View {
     }
 
     // MARK: - Method
+    /// 책의 기간에 맞춰 표시할 주, 이번 주 위치, 마지막 독서일 위치를 다시 계산합니다.
+    private func updateWeeks() {
+        allWeekStartDates = userBook.userSettings.weeklyStartDates(today: today)
+
+        let todayWeekIndex = allWeekStartDates.firstIndex {
+            return Calendar.app.isDate(today, equalTo: $0, toGranularity: .weekOfYear)
+        }
+
+        if let todayWeekIndex {
+            currentWeekPageIndex = todayWeekIndex
+        }
+
+        calculateLastWeekAndDayIndex(
+            totalWeeks: allWeekStartDates.count,
+            targetEndDate: userBook.userSettings.targetEndDate
+        )
+    }
+
     /// 마지막 독서일의 주 인덱스와 요일 인덱스를 계산하여 저장합니다.
     /// - Parameters:
     ///   - totalWeeks: 전체 주의 개수.
