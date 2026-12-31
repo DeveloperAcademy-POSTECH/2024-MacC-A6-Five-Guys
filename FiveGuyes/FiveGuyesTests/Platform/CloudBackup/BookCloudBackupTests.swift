@@ -288,6 +288,13 @@ struct BookCloudBackupTests {
         #expect(!device.ledgerStore.ledger.hasCompletedInitialFetch)
     }
 
+    @Test("컨테이너 이름이 비어 있는 빌드에서는 CloudKit을 부르지 않는다")
+    func missingContainer_disablesBackup() {
+        // 테스트 번들의 Info.plist에는 컨테이너 이름이 없다.
+        #expect(CloudKitBookBackupEngine(bundle: Bundle(for: FakeBackupEngine.self)) == nil)
+        #expect(!UnsupportedCloudBackup().status.isSupported)
+    }
+
     @Test("장부 파일을 저장하고 다시 읽는다. 망가진 파일은 빈 장부로 본다")
     func ledgerFile_roundTripAndCorruption() throws {
         let url = URL.temporaryDirectory.appending(path: "\(UUID().uuidString)/ledger.json")
