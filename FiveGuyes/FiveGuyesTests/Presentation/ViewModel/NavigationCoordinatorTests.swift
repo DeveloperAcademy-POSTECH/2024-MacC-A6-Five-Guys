@@ -279,7 +279,8 @@ struct NavigationCoordinatorTests {
         let library = ReadingLibraryUseCaseStub(readingBooks: [closedBook], completedBooks: [])
         let home = MainHomeViewModel(
             readingLibraryUseCase: library,
-            homeNotificationUseCase: HomeNotificationUseCaseStub()
+            homeNotificationUseCase: HomeNotificationUseCaseStub(),
+            cloudBackupUseCase: CloudBackupUseCaseStub()
         )
         let (saveGate, openSaveGate) = AsyncStream.makeStream(of: Void.self)
         _ = coordinator.push(.unfinishReading(book: closedBook))

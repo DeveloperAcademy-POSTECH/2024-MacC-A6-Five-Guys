@@ -189,6 +189,7 @@ struct MainHomeView: View {
         }
         .task(id: libraryRevisionToLoad) {
             guard libraryRevisionToLoad != nil else { return }
+            await navigationCoordinator.waitForStepPopExitAction()
             await viewModel.refreshAfterCloudChange()
             restoreBookSelection()
         }

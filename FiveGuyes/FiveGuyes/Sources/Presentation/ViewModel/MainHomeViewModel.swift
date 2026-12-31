@@ -49,11 +49,17 @@ final class MainHomeViewModel {
 
     /// 다른 화면이 열리지 않도록 목표일이 지난 책은 돌려주지 않는다. 그 안내는 다음에 홈이 나타날 때 뜬다.
     func refreshAfterCloudChange() async {
-        await loadBooks()
+        // 반영했다고 적으면 홈이 이 작업을 취소하므로, 다시 나눈 분량까지 읽은 뒤에 적는다.
+        await loadBooks(marksRevisionLoaded: false)
         _ = await rescheduleOnAppOpen()
+        if readingBooks.isEmpty { await loadBooks() }
     }
 
     func loadBooks() async {
+        await loadBooks(marksRevisionLoaded: true)
+    }
+
+    private func loadBooks(marksRevisionLoaded: Bool) async {
         // 읽는 동안 새 변경이 오면 다시 읽도록, 읽기 전의 번호를 적는다.
         let libraryRevision = cloudBackupUseCase.status.libraryRevision
         do {
@@ -61,7 +67,7 @@ final class MainHomeViewModel {
             // 취소된 조회가 늦게 끝나면 새로 읽은 목록을 덮어쓰므로 버린다.
             guard !Task.isCancelled else { return }
 
-            self.loadedLibraryRevision = libraryRevision
+            if marksRevisionLoaded { self.loadedLibraryRevision = libraryRevision }
             self.readingBooks = bookLists.readingBooks
             self.completedBooks = bookLists.completedBooks
         } catch {

@@ -94,7 +94,8 @@ struct MainHomeViewModelTests {
         let readingLibraryUseCase = ReadingLibraryUseCaseStub(readingBooks: [currentBook], completedBooks: [])
         let viewModel = MainHomeViewModel(
             readingLibraryUseCase: readingLibraryUseCase,
-            homeNotificationUseCase: HomeNotificationUseCaseStub()
+            homeNotificationUseCase: HomeNotificationUseCaseStub(),
+            cloudBackupUseCase: CloudBackupUseCaseStub()
         )
         await viewModel.loadBooks()
 
@@ -207,9 +208,20 @@ struct MainHomeViewModelTests {
         #expect(viewModel.pendingLibraryRevision == 1)
         #expect(viewModel.readingBooks.isEmpty)
 
+        // 홈은 이 값이 nil이 되면 새로고침을 취소한다. 다시 나눈 결과를 읽기 전에 nil이 되면 그 결과를 잃는다.
+        var revisionWhileRescheduling: Int?
+        library.onReschedule = { revisionWhileRescheduling = viewModel.pendingLibraryRevision }
         await viewModel.refreshAfterCloudChange()
+        #expect(revisionWhileRescheduling == 1)
         #expect(viewModel.pendingLibraryRevision == nil)
         #expect(viewModel.readingBooks.count == 1)
         #expect(library.rescheduleOnAppOpenCallCount == 1)
+
+        library.fetchReadingBooksResult = []
+        cloudBackup.status.libraryRevision = 2
+        await viewModel.observeCloudBackup()
+        await viewModel.refreshAfterCloudChange()
+        #expect(viewModel.pendingLibraryRevision == nil)
+        #expect(viewModel.readingBooks.isEmpty)
     }
 }

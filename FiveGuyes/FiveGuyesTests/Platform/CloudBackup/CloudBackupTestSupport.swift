@@ -22,7 +22,8 @@ final class FakeBackupServer {
 
     func changes(since sequence: Int) -> (records: [BookBackupRecord], deletedIDs: [UUID]) {
         let ids = Set(log.dropFirst(sequence))
-        return (ids.compactMap { records[$0] }, ids.filter { records[$0] == nil })
+        // 처음부터 가져오면 서버는 이미 지워진 책을 알려 주지 않는다.
+        return (ids.compactMap { records[$0] }, sequence == 0 ? [] : ids.filter { records[$0] == nil })
     }
 
     func save(_ record: BookBackupRecord) -> BookBackupRecord {

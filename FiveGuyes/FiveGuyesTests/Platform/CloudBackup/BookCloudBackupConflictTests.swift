@@ -132,6 +132,21 @@ struct BookCloudBackupConflictTests {
         #expect(try phone.book(book.id)?.completionStatus.reviewAfterCompletion == "지우기 전에 고침")
     }
 
+    @Test("로그아웃한 사이 다른 기기에서 지운 책은 다시 로그인하면 남고, 다시 올라간다")
+    func remoteDeletionWhileSignedOut_restoresBook() async throws {
+        let (phone, pad) = try await makeDevices()
+        phone.engine.emit(.signedOut)
+        try await pad.repo.deleteBook(by: book.id)
+        await pad.sync()
+        #expect(server.records[book.id] == nil)
+
+        phone.engine.switchAccount()
+        await phone.sync()
+
+        #expect(try phone.book(book.id) != nil)
+        #expect(server.records[book.id] != nil)
+    }
+
     @Test("지운 표시가 남아 있으면 다른 기기가 고친 책이 와도 되살리지 않는다")
     func localDeletion_beatsRemoteEdit() async throws {
         let (phone, pad) = try await makeDevices()
