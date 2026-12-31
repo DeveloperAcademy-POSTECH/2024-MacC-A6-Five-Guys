@@ -15,15 +15,15 @@ struct ReadingDatePickerView: View {
 
     let calendarCalculator: CalendarCalculator
 
-    @StateObject private var toastViewModel = ToastViewModel()
+    @State private var toastViewModel = ToastViewModel()
 
-    @ObservedObject private var calendarCellManager: CalendarCellModel
+    private let calendarCellManager: CalendarCellModel
 
     init(today: Date, calendarCalculator: CalendarCalculator = CalendarCalculator(), calendarCellManager: CalendarCellModel) {
         self.today = today
 
         self.calendarCalculator = calendarCalculator
-        self._calendarCellManager = .init(wrappedValue: calendarCellManager)
+        self.calendarCellManager = calendarCellManager
     }
 
     var body: some View {

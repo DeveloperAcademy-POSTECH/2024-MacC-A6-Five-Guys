@@ -7,7 +7,7 @@
 
 import Foundation
 
-protocol BookSearchUsing {
+protocol BookSearchUsing: Sendable {
     func fetchBooks(query: String) async throws -> [BookSearchItem]
     func fetchBookTotalPages(isbn: String?) async -> Int
 }

@@ -8,7 +8,7 @@
 import Foundation
 
 /// 읽기 기록 생성 시점의 타임존 식별자를 제공합니다.
-protocol ReadingTimeZoneProviding {
+protocol ReadingTimeZoneProviding: Sendable {
     func currentTimeZoneID() -> String
 }
 

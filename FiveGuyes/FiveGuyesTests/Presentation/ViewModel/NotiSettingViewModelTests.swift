@@ -245,7 +245,7 @@ struct NotiSettingViewModelTests {
         viewModel.handleNotificationTimeChange(userBook: makeBook())
 
         #expect(
-            await waitUntil(timeoutNanoseconds: 1_000_000_000) {
+            await waitUntil {
                 notificationService.updateMorningNotificationCallCount == 1
             }
         )

@@ -12,7 +12,7 @@ struct NotificationSettingSnapshot {
     let isNotificationDisabled: Bool
 }
 
-protocol NotificationSettingUsing {
+protocol NotificationSettingUsing: Sendable {
     func loadSnapshot(now: Date) -> NotificationSettingSnapshot
     func prepareAuthorizationOnEntry() async -> NotificationAuthorizationStatus
     func refreshAuthorizationOnReturn(userBook: FGUserBook?) async -> NotificationAuthorizationStatus
@@ -23,6 +23,7 @@ protocol NotificationSettingUsing {
         isNotificationDisabled: Bool,
         userBook: FGUserBook?
     ) async
+    @MainActor
     func openSystemSettings()
 }
 
@@ -103,6 +104,7 @@ struct NotificationSettingUseCase: NotificationSettingUsing {
         await notificationService.updateMorningNotification(for: userBook)
     }
 
+    @MainActor
     func openSystemSettings() {
         systemSettingsOpener.openSettings()
     }

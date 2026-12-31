@@ -42,6 +42,7 @@ private struct NavigationInteractivePopConfigurator: UIViewControllerRepresentab
     }
 }
 
+@MainActor
 final class NavigationPopGestureDelegateTracker {
     private weak var savedPopGestureDelegate: UIGestureRecognizerDelegate?
     private weak var managedPopGestureRecognizer: UIGestureRecognizer?
@@ -114,7 +115,11 @@ private final class NavigationPopHostController: UIViewController {
     }
 
     deinit {
-        popGestureDelegateTracker.restoreManagedIfNeeded()
+        // UIKit은 뷰 컨트롤러를 항상 메인 스레드에서 해제한다.
+        let tracker = popGestureDelegateTracker
+        MainActor.assumeIsolated {
+            tracker.restoreManagedIfNeeded()
+        }
     }
 
     override func viewDidAppear(_ animated: Bool) {

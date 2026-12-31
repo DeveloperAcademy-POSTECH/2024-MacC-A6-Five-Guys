@@ -26,8 +26,8 @@ struct CalendarGridView: View {
     let calendarCalculator: CalendarCalculator
 
     /// 캘린더 셀의 상태와 로직을 관리하는 모델
-    @ObservedObject var calendarCellModel: CalendarCellModel
-    @ObservedObject private var toastViewModel: ToastViewModel
+    let calendarCellModel: CalendarCellModel
+    private let toastViewModel: ToastViewModel
 
     init(month: Date, calendarCalculator: CalendarCalculator, calendarCellModel: CalendarCellModel, toastViewModel: ToastViewModel) {
         self.month = month

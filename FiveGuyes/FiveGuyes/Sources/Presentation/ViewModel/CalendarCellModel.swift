@@ -11,7 +11,7 @@ import Foundation
 /// 시작 날짜, 종료 날짜, 제외된 날짜를 추적하고,
 /// 특정 날짜의 상태를 판별하는 메서드를 제공합니다.
 @Observable
-final class CalendarCellModel: ObservableObject {
+final class CalendarCellModel {
     // MARK: - Properties
 
     /// 오늘 날짜 (시간 제외)

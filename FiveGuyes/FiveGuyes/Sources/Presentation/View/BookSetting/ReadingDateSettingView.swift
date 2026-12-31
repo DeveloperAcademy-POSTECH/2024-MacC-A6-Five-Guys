@@ -12,7 +12,7 @@ struct ReadingDateSettingView: View {
     @Environment(BookSettingPageModel.self) var pageModel: BookSettingPageModel
 
     @State private var viewModel: ReadingDateSettingViewModel
-    @StateObject private var calendarCellModel: CalendarCellModel
+    @State private var calendarCellModel: CalendarCellModel
 
     private var today: Date
     private let calendarCalculator = CalendarCalculator()
@@ -38,7 +38,7 @@ struct ReadingDateSettingView: View {
 
         self.today = today
         _viewModel = State(initialValue: viewModel)
-        self._calendarCellModel = StateObject(wrappedValue: calendarCellModel)
+        self._calendarCellModel = State(initialValue: calendarCellModel)
     }
 
     var body: some View {

@@ -5,6 +5,7 @@
 //  Created by zaehorang on 2026-02-16.
 //
 
-protocol SystemSettingsOpening {
+protocol SystemSettingsOpening: Sendable {
+    @MainActor
     func openSettings()
 }

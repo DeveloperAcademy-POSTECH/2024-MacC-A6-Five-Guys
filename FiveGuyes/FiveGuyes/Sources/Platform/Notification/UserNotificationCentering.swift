@@ -9,7 +9,7 @@ import UserNotifications
 
 /// NotificationManager가 실제로 사용하는 UNUserNotificationCenter API만 담은 프로토콜.
 /// 테스트에서 대역을 주입할 수 있도록 추상화합니다.
-protocol UserNotificationCentering {
+protocol UserNotificationCentering: Sendable {
     func requestAuthorization(options: UNAuthorizationOptions) async throws -> Bool
     func currentAuthorizationStatus() async -> UNAuthorizationStatus
     func add(_ request: UNNotificationRequest) async throws

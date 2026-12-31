@@ -189,7 +189,7 @@ final class AnalyticsEventLoggerSpy: AnalyticsEventLogging, @unchecked Sendable 
     }
 }
 
-final class ReadingDateProviderSpy: ReadingDateProviding {
+final class ReadingDateProviderSpy: ReadingDateProviding, @unchecked Sendable {
     var todayValue: Date
     private(set) var callCount = 0
 

@@ -5,7 +5,7 @@
 //  Created by zaehorang on 2/16/26.
 //
 
-protocol HomeNotificationUsing {
+protocol HomeNotificationUsing: Sendable {
     func setupNotifications(for readingBook: FGUserBook) async
 }
 
