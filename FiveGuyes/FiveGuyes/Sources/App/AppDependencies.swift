@@ -62,6 +62,7 @@ final class AppDependencies {
         let homeNotificationUseCase = HomeNotificationUseCase(
             notificationScheduler: notificationService
         )
+        let analyticsLogger = FirebaseAnalyticsEventLogger()
         let scheduleCalculator = ReadingScheduleCalculator()
         let readingGoalMetricsUseCase = ReadingGoalMetricsUseCase()
 
@@ -80,17 +81,20 @@ final class AppDependencies {
             repo: repo,
             notificationScheduler: notificationService,
             scheduleCalculator: scheduleCalculator,
-            timeZoneProvider: readingTimeZoneProvider
+            timeZoneProvider: readingTimeZoneProvider,
+            analyticsLogger: analyticsLogger
         )
         let recordReadingUseCase = RecordReadingUseCase(
             repo: repo,
             notificationScheduler: notificationService,
             scheduleCalculator: scheduleCalculator,
-            timeZoneProvider: readingTimeZoneProvider
+            timeZoneProvider: readingTimeZoneProvider,
+            analyticsLogger: analyticsLogger
         )
         let completeBookUseCase = CompleteBookUseCase(
             repo: repo,
-            notificationScheduler: notificationService
+            notificationScheduler: notificationService,
+            analyticsLogger: analyticsLogger
         )
         let updateCompletionReviewUseCase = UpdateCompletionReviewUseCase(repo: repo)
         let updateReadingPlanUseCase = UpdateReadingPlanUseCase(

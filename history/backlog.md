@@ -25,3 +25,4 @@
 | ViewModel이 `...Using` 외의 의존성을 주입받는다 | architecture Presentation: ViewModel은 `...Using`만 주입받는다 | `Presentation/ViewModel/NotiSettingViewModel.swift:24-32` (`nowProvider`) | |
 | 오늘·날짜 정규화 값이 `Date`로 오간다 | `services/_common/dates.md` 3장: 달력 날짜를 `Date`로 들지 않는다 | `Domain/Service/ReadingDateProviding.swift:13`, `Domain/Service/DayBoundaryProviding.swift:13`, `Shared/Extensions/Foundation/Date+Extension.swift:71` |  |
 | 하루 경계에 맞추는 시(hour) 보정이 `DayBoundaryProviding` 밖에 있다 | `services/_common/dates.md` 3장: 하루 경계를 맞추려고 시(hour) 단위로 보정하는 코드를 다른 곳에 두지 않는다 | `Domain/Entity/FGUserBook.swift:140-143` (`readingState(on:boundaryStartHour:)`) |  |
+| 저장에 실패해도 메모리에서 바꾼 책 상태를 되돌리지 않는다. 완독 상태 저장이 실패한 뒤 앱을 끄지 않고 다시 완독 처리하면 `book_complete`가 빠진다 | `services/analytics/launch-and-ga.md` 완료 이벤트: `book_complete`는 완독 상태가 저장되면 남긴다 | `Data/RepoImpl/SwiftDataBookRepo.swift`의 `updateCompletionStatus` 등 저장 메서드 | |
