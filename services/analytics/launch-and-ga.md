@@ -29,12 +29,12 @@
 
 | 이벤트 | 남기는 때 | 매개변수 |
 |---|---|---|
-| `book_register` | 책을 등록했다 | `planned_pages` 읽기로 한 쪽수, `planned_days` 읽기로 한 날수(쉬는 날 제외) |
+| `book_register` | 책을 등록했다 | `isbn13`, `planned_pages` 읽기로 한 쪽수, `planned_days` 읽기로 한 날수(쉬는 날 제외) |
 | `reading_record` | 오늘 읽은 쪽을 저장했다. 같은 날 고쳐도 매번 남긴다 | `pages_advanced` 직전 기록보다 더 읽은 쪽수. 낮춰 고치면 0 |
-| `book_complete` | 읽던 책을 완독 처리했다. 책마다 한 번 | `completion_type` 마지막 쪽까지 읽었으면 `finished`, 아니면 `ended_early`. `planned_pages` 읽기로 한 쪽수. `reading_days` 읽은 날수 |
+| `book_complete` | 읽던 책을 완독 처리했다. 책마다 한 번 | `isbn13`, `completion_type` 마지막 쪽까지 읽었으면 `finished`, 아니면 `ended_early`. `planned_pages` 읽기로 한 쪽수. `reading_days` 읽은 날수 |
 
 - 이벤트 정의는 `Domain/Service/AnalyticsEventLogging.swift`, GA 이름과 매개변수 변환은 `Platform/Analytics/FirebaseAnalyticsEventLogger.swift`에 있다.
-- 책 제목, 저자, ISBN, 검색어, 소감은 보내지 않는다.
+- 책은 `isbn13`으로만 구분한다. ISBN이 없는 책이면 이 매개변수를 넣지 않는다. 책 제목, 저자, 검색어, 소감은 보내지 않는다.
 - 매개변수를 GA 보고서에서 보려면 GA 관리 화면의 맞춤 정의에 등록해야 한다. 이벤트 횟수는 등록하지 않아도 보인다.
 
 ### 화면 조회

@@ -150,6 +150,7 @@ struct RegisterBookUseCase {
 
         try await repo.addBook(bookWithSchedule)
         analyticsLogger.log(.bookRegistered(
+            isbn13: input.bookMetaData.isbn13,
             plannedPages: input.userSettings.targetEndPage - input.userSettings.startPage + 1,
             plannedDays: initialProgress.dailyReadingRecords.count
         ))

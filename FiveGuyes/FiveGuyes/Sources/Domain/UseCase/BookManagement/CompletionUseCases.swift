@@ -118,6 +118,7 @@ struct CompleteBookUseCase {
         let settings = previousBook.userSettings
         let isFinished = progress.lastReadPage >= settings.targetEndPage
         analyticsLogger.log(.bookCompleted(
+            isbn13: previousBook.bookMetaData.isbn13,
             type: isFinished ? .finished : .endedEarly,
             plannedPages: settings.targetEndPage - settings.startPage + 1,
             readingDays: progress.dailyReadingRecords.values.filter { $0.pagesRead > 0 }.count

@@ -25,12 +25,21 @@ extension AnalyticsEvent {
 
     var parameters: [String: Any] {
         switch self {
-        case let .bookRegistered(plannedPages, plannedDays):
-            ["planned_pages": plannedPages, "planned_days": plannedDays]
+        case let .bookRegistered(isbn13, plannedPages, plannedDays):
+            var parameters: [String: Any] = ["planned_pages": plannedPages, "planned_days": plannedDays]
+            // ISBN이 없는 책이면 nil이 들어가 매개변수가 빠진다.
+            parameters["isbn13"] = isbn13
+            return parameters
         case let .readingRecorded(pagesAdvanced):
-            ["pages_advanced": pagesAdvanced]
-        case let .bookCompleted(type, plannedPages, readingDays):
-            ["completion_type": type.rawValue, "planned_pages": plannedPages, "reading_days": readingDays]
+            return ["pages_advanced": pagesAdvanced]
+        case let .bookCompleted(isbn13, type, plannedPages, readingDays):
+            var parameters: [String: Any] = [
+                "completion_type": type.rawValue,
+                "planned_pages": plannedPages,
+                "reading_days": readingDays
+            ]
+            parameters["isbn13"] = isbn13
+            return parameters
         }
     }
 }

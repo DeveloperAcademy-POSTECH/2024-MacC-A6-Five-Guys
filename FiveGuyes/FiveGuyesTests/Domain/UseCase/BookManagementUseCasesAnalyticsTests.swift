@@ -24,7 +24,9 @@ extension BookManagementUseCasesTests {
             RegisterBookInput(bookMetaData: book.bookMetaData, userSettings: book.userSettings)
         )
 
-        #expect(logger.events == [.bookRegistered(plannedPages: 300, plannedDays: 31)])
+        #expect(logger.events == [
+            .bookRegistered(isbn13: "9781234567890", plannedPages: 300, plannedDays: 31)
+        ])
     }
 
     @Test("독서를 기록하면 직전 기록보다 더 읽은 쪽수를 남긴다", arguments: [
@@ -106,7 +108,9 @@ extension BookManagementUseCasesTests {
         try await useCase.completeBook(id: book.id, review: "")
         try await useCase.completeBook(id: book.id, review: "")
 
-        #expect(logger.events == [.bookCompleted(type: expected, plannedPages: 300, readingDays: 1)])
+        #expect(logger.events == [
+            .bookCompleted(isbn13: "9781234567890", type: expected, plannedPages: 300, readingDays: 1)
+        ])
     }
 
     /// 1월 1일에 `lastReadPage`까지 읽은 300쪽 책을 만든다. 0이면 아직 읽지 않은 책이다.
