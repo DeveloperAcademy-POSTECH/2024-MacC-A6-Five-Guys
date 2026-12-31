@@ -146,7 +146,8 @@ struct FGReadingProgress: Hashable {
         if let record = getDailyReadingRecord(for: date) {
             // 뺀 시간을 되돌린 실제 날짜가 독서일과 다르면, 지금 기록해도 어제의 하루로 들어간다.
             let actualDate = calendar.date(byAdding: .hour, value: boundaryStartHour, to: date) ?? date
-            let isMidnightWindow = !calendar.isDate(actualDate, inSameDayAs: date)
+            let isMidnightWindow = ReadingDateKey(date: actualDate, calendar: calendar)
+                != ReadingDateKey(date: date, calendar: calendar)
             if record.pagesRead == record.targetPages {
                 return .completed
             } else if isMidnightWindow {

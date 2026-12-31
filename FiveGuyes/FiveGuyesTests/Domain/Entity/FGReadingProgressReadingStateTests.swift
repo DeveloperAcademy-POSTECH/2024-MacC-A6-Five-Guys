@@ -77,23 +77,32 @@ struct FGReadingProgressReadingStateTests {
     }
 
     @Test(
-        "서머타임 전환일에도 기록이 어제로 들어가는 동안에만 유예 상태다",
+        "시계가 바뀌는 날에도 기록이 어제로 들어가는 동안에만 유예 상태다",
         arguments: [
             // 시계를 되돌려 두 번째로 맞는 4월 4일 23:30. 기록은 4월 4일로 들어간다.
-            ("America/Santiago", "2026-04-05T03:30:00Z", false),
+            ("America/Santiago", "2026-04-05T03:30:00Z", "2026-04-04", false),
             // 3월 29일 00:30. 기록은 3월 28일로 들어간다.
-            ("America/Nuuk", "2026-03-29T01:30:00Z", true),
+            ("America/Nuuk", "2026-03-29T01:30:00Z", "2026-03-28", true),
             // 3월 8일 04:30. 기록은 3월 7일로 들어간다.
-            ("America/Los_Angeles", "2026-03-08T11:30:00Z", true),
+            ("America/Los_Angeles", "2026-03-08T11:30:00Z", "2026-03-07", true),
             // 11월 1일 03:30. 기록은 11월 1일로 들어간다.
-            ("America/Los_Angeles", "2026-11-01T11:30:00Z", false)
+            ("America/Los_Angeles", "2026-11-01T11:30:00Z", "2026-11-01", false),
+            // 표준시가 3시간 늦춰진 3월 5일 03:30. 기록은 3월 4일로 들어간다.
+            ("Antarctica/Casey", "2010-03-04T19:30:00Z", "2010-03-04", true)
         ]
     )
-    func daylightSavingTransition_matchesRecordedDay(timeZoneID: String, now: String, isGrace: Bool) throws {
+    func clockChange_matchesRecordedDay(
+        timeZoneID: String,
+        now: String,
+        recordedKey: String,
+        isGrace: Bool
+    ) throws {
         var calendar = Calendar.app
         calendar.timeZone = try #require(TimeZone(identifier: timeZoneID))
         let today = DefaultDayBoundaryPolicy(calendar: calendar)
             .adjustedDate(from: try Date(now, strategy: .iso8601))
+        #expect(ReadingDateKey(date: today, calendar: calendar).rawValue == recordedKey)
+
         let progress = FGReadingProgress(
             dailyReadingRecords: [today.readingDateKey.rawValue: ReadingRecord(targetPages: 50, pagesRead: 0)],
             lastReadDate: nil,
