@@ -19,10 +19,7 @@ enum NotificationType {
 
             var title: String {
                 if titleTemplate.contains("%d") {
-                    let pages = readingBook.readingProgress.findNextReadingPagesPerDay(
-                        for: readingBook.userSettings,
-                        today: today
-                    )
+                    let pages = readingBook.readingProgress.findNextReadingPages(today: today)
                     return String(format: titleTemplate, pages)
                 } else {
                     return titleTemplate

@@ -26,44 +26,16 @@ extension FGReadingProgress {
         return nil
     }
 
-    /// 다음 독서일 기준 일일 목표 페이지를 계산합니다.
-    func findNextReadingPagesPerDay(
-        for settings: FGUserSetting,
-        today: Date
-    ) -> Int {
-        let pageMath = PageMathCalculator()
-        let dateMath = DateMathCalculator()
-
-        do {
-            let totalDays = try dateMath.validDays(
-                from: today,
-                to: settings.targetEndDate,
-                excluding: settings.excludedReadingDays
-            )
-
-            let nextPage = nextStartPage(settings: settings)
-            let result = try pageMath.dividePages(
-                from: nextPage,
-                to: settings.targetEndPage,
-                over: totalDays
-            )
-
-            return result.daily
-        } catch {
+    /// 다음 독서일에 읽을 분량(쪽 수)을 반환합니다.
+    ///
+    /// 따로 나누어 계산하지 않고, 일정이 그날에 배정한 목표 쪽에서 지금까지 읽은 쪽을 뺍니다.
+    /// 그래서 앱이 그날 보여 주는 "오늘은 N쪽까지"와 항상 맞습니다. 구할 수 없으면 1쪽입니다.
+    func findNextReadingPages(today: Date) -> Int {
+        guard let nextReadingDay = findNextReadingDay(today: today),
+              let targetPages = getDailyReadingRecord(for: nextReadingDay)?.targetPages else {
             return 1
         }
-    }
 
-    private func nextStartPage(settings: FGUserSetting) -> Int {
-        let nextPageFromRecords = dailyReadingRecords.values
-            .map(\.pagesRead)
-            .filter { $0 > 0 }
-            .max()
-            .map { $0 + 1 }
-
-        let fallbackNextPage = max(lastReadPage + 1, settings.startPage)
-        let candidate = nextPageFromRecords ?? fallbackNextPage
-
-        return min(max(candidate, settings.startPage), settings.targetEndPage)
+        return max(1, targetPages - lastReadPage)
     }
 }
