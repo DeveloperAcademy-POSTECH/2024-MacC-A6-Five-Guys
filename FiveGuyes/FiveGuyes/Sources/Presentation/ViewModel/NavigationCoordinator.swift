@@ -185,6 +185,11 @@ final class NavigationCoordinator {
     private var hookTargetByOwner: [UUID: BackHookTarget] = [:]
     private var inFlightBackTargets: Set<BackHookTarget> = []
     private var suppressedStepHookTargets: Set<BackHookTarget> = []
+    private var stepPopExitTask: Task<Void, Never>?
+    /// step-pop 후행 훅을 시작할 때마다 늘어납니다. 훅이 저장한 결과를 다시 읽어야 하는 화면이 이 값의 변화를 봅니다.
+    private(set) var stepPopExitCount = 0
+    /// 화면 전환이 끝나는 때를 알기 위한 참조입니다. `NavigationInteractivePopHost`가 넣습니다.
+    @ObservationIgnored weak var navigationController: UINavigationController?
 
     init(appDependencies: AppDependencies) {
         self.appDependencies = appDependencies
@@ -308,11 +313,28 @@ extension NavigationCoordinator {
         return navigated
     }
 
+    /// 실행 중인 step-pop 후행 훅이 있으면 끝날 때까지 기다립니다. 없으면 바로 돌아옵니다.
+    func waitForStepPopExitAction() async {
+        await stepPopExitTask?.value
+    }
+
+    /// 진행 중인 화면 전환이 있으면 끝날 때까지 기다립니다.
+    ///
+    /// 뒤로 가는 도중에 새 화면을 쌓으면 전환이 끝날 때 시스템이 경로를 되돌려 새 화면이 사라집니다.
+    func waitForTransition() async {
+        guard let transition = navigationController?.transitionCoordinator else { return }
+
+        await withCheckedContinuation { continuation in
+            transition.animate(alongsideTransition: nil) { _ in
+                continuation.resume()
+            }
+        }
+    }
+
     @discardableResult
-    func push(_ screen: Screens, allowDuplicateRoute: Bool = false) -> Bool {
+    func push(_ screen: Screens) -> Bool {
         // 중복 push 방지: 같은 종류 화면을 연속으로 쌓지 않게 막습니다.
-        if !allowDuplicateRoute,
-           let topPath = paths.last,
+        if let topPath = paths.last,
            topPath.routeKey == screen.routeKey {
             return false
         }
@@ -469,9 +491,10 @@ private extension NavigationCoordinator {
             return
         }
 
-        Task {
+        stepPopExitTask = Task {
             await stepExitHook()
         }
+        stepPopExitCount += 1
     }
 
     private func stepPoppedPathItem(

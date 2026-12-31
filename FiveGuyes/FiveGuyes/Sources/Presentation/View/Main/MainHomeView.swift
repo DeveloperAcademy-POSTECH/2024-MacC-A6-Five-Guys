@@ -140,6 +140,8 @@ struct MainHomeView: View {
                 .frame(height: 561)
                 .ignoresSafeArea(edges: .top)
         }
+        // iOS 17에서는 화면 여러 개를 한꺼번에 닫고 돌아오면 빈 내비게이션 바가 남아 종 버튼을 가린다.
+        .toolbar(.hidden, for: .navigationBar)
         .onChange(of: activeBookID) {
             if let activeBookID {
                 selectedBookIndex = readingBooks.firstIndex(where: { $0.id == activeBookID })
@@ -168,7 +170,9 @@ struct MainHomeView: View {
                 break
             }
         }
-        .task {
+        // 쓸어넘기기는 경로가 바뀌기 전에 홈이 먼저 나타난다. 그때 읽은 값에는 화면을 벗어나며 저장한 결과가 없으므로 다시 읽는다.
+        .task(id: navigationCoordinator.stepPopExitCount) {
+            await navigationCoordinator.waitForStepPopExitAction()
             await initializeHomeData()
         }
     }
@@ -375,19 +379,19 @@ struct MainHomeView: View {
     @MainActor
     private func reassignReadingSchedules() async {
         let overdueBooks = await viewModel.rescheduleOnAppOpen()
-        pushUnfinishReading(for: overdueBooks)
+        await pushUnfinishReading(for: overdueBooks)
     }
 
-    private func pushUnfinishReading(for overdueBooks: [FGUserBook]) {
-        // 다시 읽는 동안 다른 화면이 열렸으면 그 위에 쌓지 않는다. 홈으로 돌아오면 `.task`가 다시 띄운다.
-        guard navigationCoordinator.paths.isEmpty else { return }
+    @MainActor
+    private func pushUnfinishReading(for overdueBooks: [FGUserBook]) async {
+        // 다시 읽는 동안 다른 화면이 열렸거나 쓸어넘기는 중이면 띄우지 않는다. 홈으로 돌아오면 `.task`가 다시 띄운다.
+        // 한 권씩 띄운다. 홈으로 돌아올 때마다 다시 읽으므로 다음 책은 그때 열린다.
+        guard navigationCoordinator.paths.isEmpty, let book = overdueBooks.first else { return }
+        await navigationCoordinator.waitForTransition()
 
-        for book in overdueBooks {
-            navigationCoordinator.push(
-                .unfinishReading(book: book),
-                allowDuplicateRoute: true
-            )
-        }
+        // 취소됐으면 저장 전에 읽은 목록이라 방금 닫은 책이 들어 있을 수 있다.
+        guard navigationCoordinator.paths.isEmpty, !Task.isCancelled else { return }
+        navigationCoordinator.push(.unfinishReading(book: book))
     }
 
     /// 앱을 켜 둔 채 날짜가 바뀐 뒤 돌아오면 `.task`가 다시 돌지 않으므로 여기서 다시 읽는다.
@@ -397,7 +401,7 @@ struct MainHomeView: View {
             isHomeVisible: isHomeVisible
         ) else { return }
 
-        pushUnfinishReading(for: overdueBooks)
+        await pushUnfinishReading(for: overdueBooks)
     }
 
     private func initializeActiveBookID() {

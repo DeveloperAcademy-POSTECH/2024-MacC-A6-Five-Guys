@@ -38,48 +38,16 @@ struct NavigationCoordinatorTests {
         #expect(coordinator.paths.count == 2)
     }
 
-    @Test("allowDuplicateRoute=true면 동일 route도 push 가능")
-    func push_sameRoute_allowDuplicateRoute_allowsAppend() throws {
+    @Test("종료일 안내는 다른 책이어도 겹쳐 쌓이지 않음")
+    func push_unfinishReading_otherBook_ignored() throws {
         let coordinator = try makeCoordinator()
 
-        let first = coordinator.push(.notiSetting(book: nil))
-        let second = coordinator.push(
-            .notiSetting(book: nil),
-            allowDuplicateRoute: true
-        )
+        let first = coordinator.push(.unfinishReading(book: makeBook()))
+        let second = coordinator.push(.unfinishReading(book: makeBook()))
 
         #expect(first)
-        #expect(second)
-        #expect(coordinator.paths.count == 2)
-    }
-
-    @Test("unfinishReading은 allowDuplicateRoute=true일 때 연속 push 허용")
-    func push_unfinishReading_allowDuplicateRoute_allowsAppend() throws {
-        let coordinator = try makeCoordinator()
-        let firstBookID = try #require(UUID(uuidString: "11111111-1111-1111-1111-111111111111"))
-        let secondBookID = try #require(UUID(uuidString: "22222222-2222-2222-2222-222222222222"))
-        let firstBook = makeBook(id: firstBookID)
-        let secondBook = makeBook(id: secondBookID)
-
-        let first = coordinator.push(.unfinishReading(book: firstBook))
-        let second = coordinator.push(
-            .unfinishReading(book: secondBook),
-            allowDuplicateRoute: true
-        )
-
-        #expect(first)
-        #expect(second)
-        #expect(coordinator.paths.count == 2)
-
-        let firstPath = try #require(coordinator.paths.first)
-        let secondPath = try #require(coordinator.paths.last)
-        let firstPushedBookID = try #require(unfinishReadingBookID(from: firstPath))
-        let secondPushedBookID = try #require(unfinishReadingBookID(from: secondPath))
-
-        #expect(firstPushedBookID == firstBookID)
-        #expect(secondPushedBookID == secondBookID)
-        #expect(firstPushedBookID != secondPushedBookID)
-        #expect(firstPath.routeInstanceID != secondPath.routeInstanceID)
+        #expect(!second)
+        #expect(coordinator.paths.count == 1)
     }
 
     @Test("빈 경로에서 pop은 false를 반환")
@@ -304,6 +272,60 @@ struct NavigationCoordinatorTests {
         #expect(didRun)
     }
 
+    @Test("쓸어넘겨 닫으면 후행 훅의 저장이 끝난 뒤에 홈이 책을 읽음")
+    func swipeStepPop_homeReadsAfterExitHookFinishes() async throws {
+        let coordinator = try makeCoordinator()
+        let closedBook = makeBook()
+        let library = ReadingLibraryUseCaseStub(readingBooks: [closedBook], completedBooks: [])
+        let home = MainHomeViewModel(
+            readingLibraryUseCase: library,
+            homeNotificationUseCase: HomeNotificationUseCaseStub()
+        )
+        let (saveGate, openSaveGate) = AsyncStream.makeStream(of: Void.self)
+        _ = coordinator.push(.unfinishReading(book: closedBook))
+        coordinator.setTopBackHooks(
+            owner: UUID(),
+            routeKey: .unfinishReading,
+            onStepPopExitAction: {
+                for await _ in saveGate {}
+                library.fetchReadingBooksResult = []
+                library.fetchCompletedBooksResult = [closedBook]
+            }
+        )
+
+        // 쓸어넘기기를 시작하면 경로가 바뀌기 전에 홈이 먼저 읽는다.
+        await home.loadBooks()
+        let countBeforePop = coordinator.stepPopExitCount
+        coordinator.paths = []
+        #expect(coordinator.stepPopExitCount == countBeforePop + 1)
+
+        let rereading = Task {
+            await coordinator.waitForStepPopExitAction()
+            await home.loadBooks()
+        }
+        let didReadEarly = await waitUntil(timeoutNanoseconds: 150_000_000) {
+            library.fetchLibrarySnapshotCallCount > 1
+        }
+        #expect(!didReadEarly)
+
+        openSaveGate.finish()
+        await rereading.value
+        #expect(home.readingBooks.isEmpty)
+        #expect(home.completedBooks.map(\.id) == [closedBook.id])
+    }
+
+    @Test("후행 훅이 없는 뒤로 가기는 다시 읽기 신호를 보내지 않고 기다리지 않음")
+    func stepPopWithoutExitHook_doesNotSignalOrWait() async throws {
+        let coordinator = try makeCoordinator()
+        _ = coordinator.push(.notiSetting(book: nil))
+
+        let handled = await coordinator.handleBackButtonTap()
+        await coordinator.waitForStepPopExitAction()
+
+        #expect(handled)
+        #expect(coordinator.stepPopExitCount == 0)
+    }
+
     @Test("popToRoot에서는 후행 훅이 실행되지 않음")
     func popToRoot_doesNotRunStepPopExitHook() async throws {
         let coordinator = try makeCoordinator()
@@ -323,6 +345,7 @@ struct NavigationCoordinatorTests {
         _ = coordinator.popToRoot()
 
         #expect(coordinator.paths.isEmpty)
+        #expect(coordinator.stepPopExitCount == 0)
 
         let didRun = await waitUntil(timeoutNanoseconds: 150_000_000) {
             stepExitCallCount > 0
@@ -510,12 +533,5 @@ struct NavigationCoordinatorTests {
         let container = try ModelContainer(for: schema, configurations: [config])
         let dependencies = AppDependencies(modelContainer: container)
         return NavigationCoordinator(appDependencies: dependencies)
-    }
-
-    private func unfinishReadingBookID(from pathItem: NavigationPathItem) -> UUID? {
-        guard case .unfinishReading(book: let book) = pathItem.screen else {
-            return nil
-        }
-        return book.id
     }
 }
