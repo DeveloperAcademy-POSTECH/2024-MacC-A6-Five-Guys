@@ -12,6 +12,7 @@ struct CompletedBooksView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     @State private var selectedBookIndex: Int = 0
+    @State private var hasSelectedBook = false
 
     @Binding var showCompletionAlert: Bool
     var completedBooks: [FGUserBook]
@@ -61,6 +62,7 @@ struct CompletedBooksView: View {
                                 .frame(width: 115)
                                 .onTapGesture {
                                     selectedBookIndex = index
+                                    hasSelectedBook = true
                                 }
                                 .opacity(safeSelectedIndex == index ? 1.0 : 0.3)
                             }
@@ -126,7 +128,7 @@ struct CompletedBooksView: View {
         }
         .onChange(of: completedBooks.map(\.id)) { oldIDs, newIDs in
             // iCloud에서 받은 책이 끼어들어도 골라서 보던 책을 계속 보여 준다. 고르지 않았으면 최근 완독한 책을 보여 준다.
-            guard selectedBookIndex > 0,
+            guard hasSelectedBook,
                   oldIDs.indices.contains(selectedBookIndex),
                   let index = newIDs.firstIndex(of: oldIDs[selectedBookIndex]) else { return }
             selectedBookIndex = index

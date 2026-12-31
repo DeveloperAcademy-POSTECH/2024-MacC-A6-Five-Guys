@@ -159,15 +159,30 @@ struct BookCloudBackupConflictTests {
         let (phone, _) = try await makeDevices()
         phone.now += 10
         try await phone.editReview(book.id, "처음")
-        try await phone.engine.send {
+        try await phone.engine.send(whileSending: {
             phone.now += 10
             try await phone.editReview(book.id, "바꿈")
             try await phone.editReview(book.id, "처음")
-        }
+        })
         await phone.sync()
 
         #expect(server.records[book.id]?.modifiedAt == phone.entry(book.id)?.modifiedAt)
         #expect(try #require(server.records[book.id]?.modifiedAt) >= phone.now)
+    }
+
+    @Test("보낼 묶음을 만드는 동안 고친 책은 이어서 다시 보낸다")
+    func editWhileBatching_isSentNext() async throws {
+        let (phone, _) = try await makeDevices()
+        phone.now += 10
+        try await phone.editReview(book.id, "처음")
+        try await phone.engine.send(whileBatching: {
+            phone.now += 10
+            try await phone.editReview(book.id, "바꿈")
+        })
+        await phone.engine.send()
+
+        #expect(try server.payload(of: book.id)?.review == "바꿈")
+        #expect(phone.engine.pendingIDs.isEmpty)
     }
 
     @Test("사용자가 고친 시각은 저장하자마자 장부에 적는다")

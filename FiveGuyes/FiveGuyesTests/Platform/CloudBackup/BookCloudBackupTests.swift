@@ -97,9 +97,9 @@ struct BookCloudBackupTests {
         await device.sync()
 
         try await device.editReview(book.id, "첫 번째")
-        try await device.engine.send {
+        try await device.engine.send(whileSending: {
             try await device.editReview(book.id, "두 번째")
-        }
+        })
         #expect(try server.payload(of: book.id)?.review == "첫 번째")
         await device.sync()
 

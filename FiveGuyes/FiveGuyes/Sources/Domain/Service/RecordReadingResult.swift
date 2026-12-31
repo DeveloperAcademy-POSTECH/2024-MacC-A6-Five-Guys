@@ -20,4 +20,7 @@ enum RecordReadingResult {
 
     /// 목표 페이지 초과 (사용자 확인 필요)
     case exceedsTarget(currentTarget: Int)
+
+    /// 화면을 연 뒤 다른 기기의 기록을 받아 저장하지 않음 (사용자 확인 필요)
+    case changedSinceShown
 }

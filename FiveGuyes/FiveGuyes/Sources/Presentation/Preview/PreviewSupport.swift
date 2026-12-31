@@ -134,7 +134,7 @@ final class PreviewBookUseCaseStub: ReadingLibraryUsing,
         return newBook
     }
 
-    func recordReading(bookId: UUID, pagesRead: Int) async throws -> RecordReadingResult {
+    func recordReading(bookId: UUID, pagesRead: Int, shownBook: FGUserBook?) async throws -> RecordReadingResult {
         if let previewRecordReadingResult {
             return previewRecordReadingResult
         }

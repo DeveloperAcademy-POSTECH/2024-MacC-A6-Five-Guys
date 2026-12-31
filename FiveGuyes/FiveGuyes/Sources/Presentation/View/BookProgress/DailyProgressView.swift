@@ -63,6 +63,13 @@ struct DailyProgressView: View {
                 Spacer()
             }
             .padding(.horizontal, 20)
+            .alert("다른 기기에서 기록이 바뀌었어요", isPresented: $bindableViewModel.showRecordChangedAlert) {
+                Button("확인") {
+                    navigationCoordinator.popToRoot()
+                }
+            } message: {
+                Text("바뀐 기록을 확인하고 다시 입력해 주세요")
+            }
 
             Spacer()
 
@@ -116,7 +123,7 @@ struct DailyProgressView: View {
 
     @MainActor
     private func submitReading() async {
-        switch await viewModel.submit(bookId: userBook.id) {
+        switch await viewModel.submit(userBook) {
         case .none:
             return
         case .popToRoot:

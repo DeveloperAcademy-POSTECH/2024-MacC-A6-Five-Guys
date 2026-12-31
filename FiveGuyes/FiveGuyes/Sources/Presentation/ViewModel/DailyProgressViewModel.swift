@@ -19,7 +19,11 @@ final class DailyProgressViewModel {
 
     var pagesToReadToday: Int = 0
     var showTargetExceededAlert = false
+    var showRecordChangedAlert = false
     private(set) var isSubmitting = false
+
+    /// 이 화면에서 저장했지만 완독 처리가 끝나지 않은 책. 다시 시도할 때 다른 기기의 변경으로 보지 않는다.
+    private var savedBook: FGUserBook?
 
     private let dailyReadingUseCase: any DailyReadingUsing
     private let bookCompletionUseCase: any BookCompletionUsing
@@ -54,7 +58,7 @@ final class DailyProgressViewModel {
         pagesToReadToday = targetEndPage
     }
 
-    func submit(bookId: UUID) async -> SubmitOutcome {
+    func submit(_ book: FGUserBook) async -> SubmitOutcome {
         guard !isSubmitting else { return .none }
 
         isSubmitting = true
@@ -63,21 +67,26 @@ final class DailyProgressViewModel {
 
         do {
             let result = try await dailyReadingUseCase.recordReading(
-                bookId: bookId,
-                pagesRead: pagesRead
+                bookId: book.id,
+                pagesRead: pagesRead,
+                shownBook: savedBook ?? book
             )
 
             switch result {
             case .recorded, .dateExtended:
                 return .popToRoot
             case .completed(let updatedBook):
+                savedBook = updatedBook
                 try await bookCompletionUseCase.completeBook(
-                    id: bookId,
+                    id: book.id,
                     review: ""
                 )
                 return .completionCelebration(book: updatedBook)
             case .exceedsTarget:
                 showTargetExceededAlert = true
+                return .none
+            case .changedSinceShown:
+                showRecordChangedAlert = true
                 return .none
             }
         } catch {

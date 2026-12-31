@@ -37,9 +37,9 @@ extension SwiftDataBookRepo: BookBackupRepo {
             throw error
         }
 
-        // 받은 기록도 앱이 읽을 때와 같은 값으로 정리한 뒤 돌려준다. 실패해도 저장은 끝났고 다음에 읽을 때 다시 정리한다.
+        // 받은 기록도 앱이 읽을 때와 같은 값으로 정리한 뒤 돌려준다. 저장은 끝났으므로 여기부터는 실패로 알리지 않는다.
         try? prewarmReadingRecordKeyMigrationIfNeeded()
-        return try books.map { try storedBook(id: $0.id)?.toFGUserBook() ?? $0 }
+        return books.map { (try? book(id: $0.id)) ?? $0 }
     }
 
     private func storedBook(id: UUID) throws -> SDUserBook? {

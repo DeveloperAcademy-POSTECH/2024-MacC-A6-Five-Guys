@@ -8,7 +8,8 @@
 import Foundation
 
 protocol DailyReadingUsing: Sendable {
-    func recordReading(bookId: UUID, pagesRead: Int) async throws -> RecordReadingResult
+    /// - Parameter shownBook: 사용자가 보고 입력한 책. 저장된 진도나 완독 여부가 이와 다르면 저장하지 않습니다.
+    func recordReading(bookId: UUID, pagesRead: Int, shownBook: FGUserBook?) async throws -> RecordReadingResult
     func today() -> Date
 }
 
@@ -31,12 +32,17 @@ struct DailyReadingUseCase: DailyReadingUsing {
         self.todayProvider = todayProvider
     }
 
-    func recordReading(bookId: UUID, pagesRead: Int) async throws -> RecordReadingResult {
+    func recordReading(
+        bookId: UUID,
+        pagesRead: Int,
+        shownBook: FGUserBook? = nil
+    ) async throws -> RecordReadingResult {
         let readDate = todayProvider.today()
         return try await recordReadingUseCase.execute(
             bookId: bookId,
             pagesRead: pagesRead,
-            readDate: readDate
+            readDate: readDate,
+            shownBook: shownBook
         )
     }
 
@@ -90,8 +96,18 @@ struct RecordReadingUseCase {
     let analyticsLogger: any AnalyticsEventLogging
 
     @MainActor
-    func execute(bookId: UUID, pagesRead: Int, readDate: Date) async throws -> RecordReadingResult {
+    func execute(
+        bookId: UUID,
+        pagesRead: Int,
+        readDate: Date,
+        shownBook: FGUserBook?
+    ) async throws -> RecordReadingResult {
         let currentBook = try await repo.fetchBook(by: bookId)
+        if let shownBook,
+           shownBook.readingProgress.lastReadPage != currentBook.readingProgress.lastReadPage
+            || shownBook.completionStatus.isCompleted != currentBook.completionStatus.isCompleted {
+            return .changedSinceShown
+        }
         let activeTimeZoneID = timeZoneProvider.currentTimeZoneID()
 
         if pagesRead > currentBook.userSettings.targetEndPage {

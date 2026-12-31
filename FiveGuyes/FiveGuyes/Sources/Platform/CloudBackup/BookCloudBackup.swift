@@ -250,6 +250,8 @@ final class BookCloudBackup {
 
         saveLedger()
         publishStatus()
+        // 보낼 묶음을 만드는 동안 고친 책은 엔진의 대기 목록에서 함께 빠질 수 있다.
+        engine.enqueue(saving: saved.map(\.bookID).filter { ledger.entries[$0]?.needsUpload == true }, deleting: [])
         if !conflicts.isEmpty {
             apply(conflicts, deletedIDs: [])
         }

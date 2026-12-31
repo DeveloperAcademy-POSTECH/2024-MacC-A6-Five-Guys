@@ -103,6 +103,49 @@ extension BookManagementUseCasesTests {
     }
 
     @MainActor
+    @Test("기록 화면을 연 뒤 다른 기기의 진도나 완독을 받았으면 화면의 값을 저장하지 않는다")
+    func recordReading_changedSinceShown_keepsNewerState() async throws {
+        let device = try BackupTestDevice(server: FakeBackupServer())
+        let progressed = createTestBook()
+        let completed = createTestBook()
+        for book in [progressed, completed] { try await device.repo.addBook(book) }
+        let useCase = makeDailyReadingUseCase(
+            repo: device.repo,
+            notificationScheduler: NotificationSchedulerSpy(),
+            todayProvider: ReadingDateProviderStub(todayValue: makeDate("2025-01-05"))
+        )
+        _ = try await useCase.recordReading(bookId: progressed.id, pagesRead: 120)
+        try await device.editReview(completed.id, "다른 기기에서 쓴 소감")
+
+        for book in [progressed, completed] {
+            let result = try await useCase.recordReading(bookId: book.id, pagesRead: 80, shownBook: book)
+            guard case .changedSinceShown = result else {
+                Issue.record("Expected .changedSinceShown, got \(result)")
+                continue
+            }
+        }
+
+        #expect(try device.book(progressed.id)?.readingProgress.lastReadPage == 120)
+        #expect(try device.book(completed.id)?.readingProgress.lastReadPage == completed.readingProgress.lastReadPage)
+    }
+
+    @MainActor
+    @Test("소감 없이 완독 처리해도 다른 기기에서 받은 소감은 남는다")
+    func completeBook_emptyReview_keepsExistingReview() async throws {
+        let device = try BackupTestDevice(server: FakeBackupServer())
+        let book = createTestBook()
+        try await device.repo.addBook(book)
+        try await device.editReview(book.id, "다른 기기에서 쓴 소감")
+
+        try await makeBookCompletionUseCase(
+            repo: device.repo,
+            notificationScheduler: NotificationSchedulerSpy()
+        ).completeBook(id: book.id, review: "")
+
+        #expect(try device.book(book.id)?.completionStatus.reviewAfterCompletion == "다른 기기에서 쓴 소감")
+    }
+
+    @MainActor
     @Test("목표일이 지난 책의 안내를 닫을 때, 그 사이 다른 기기에서 완독했거나 기간을 늘렸으면 바꾸지 않는다")
     func endOverdueBook_keepsNewerState() async throws {
         let device = try BackupTestDevice(server: FakeBackupServer())

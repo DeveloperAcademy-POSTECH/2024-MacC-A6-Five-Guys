@@ -114,11 +114,16 @@ final class FakeBackupEngine: BookBackupEngine {
 
     /// 대기 중인 변경을 한 번 보낸다.
     func send() async {
-        try? await send(whileSending: {})
+        try? await send(whileBatching: {})
     }
 
-    /// - Parameter whileSending: 서버에 저장된 뒤 결과를 받기 전에 할 일
-    func send(whileSending: () async throws -> Void) async throws {
+    /// - Parameters:
+    ///   - whileBatching: 보낼 내용을 넘긴 뒤 대기 목록을 비우기 전에 할 일
+    ///   - whileSending: 서버에 저장된 뒤 결과를 받기 전에 할 일
+    func send(
+        whileBatching: () async throws -> Void = {},
+        whileSending: () async throws -> Void = {}
+    ) async throws {
         guard isRunning else { return }
         signInIfNeeded()
         var saved: [BookBackupRecord] = []
@@ -126,7 +131,6 @@ final class FakeBackupEngine: BookBackupEngine {
         var failures: [UUID: BookBackupEngineEvent.SaveFailure] = [:]
 
         let changes = pending
-        pending = [:]
         for (id, change) in changes {
             switch change {
             case .delete:
@@ -147,6 +151,8 @@ final class FakeBackupEngine: BookBackupEngine {
                 }
             }
         }
+        try await whileBatching()
+        pending = [:]
         guard !changes.isEmpty else { return }
         try await whileSending()
         handler?.handle(.sent(saved: saved, deletedIDs: deletedIDs, failures: failures))

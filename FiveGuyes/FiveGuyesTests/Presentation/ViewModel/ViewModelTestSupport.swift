@@ -220,13 +220,15 @@ final class DailyReadingUseCaseStub: DailyReadingUsing {
     var todayValue: Date = .distantPast
 
     var recordReadingCallCount = 0
+    var shownBooks: [FGUserBook?] = []
 
     init(book: FGUserBook = .dummy) {
         self.recordReadingResult = .recorded(updatedBook: book)
     }
 
-    func recordReading(bookId: UUID, pagesRead: Int) async throws -> RecordReadingResult {
+    func recordReading(bookId: UUID, pagesRead: Int, shownBook: FGUserBook?) async throws -> RecordReadingResult {
         recordReadingCallCount += 1
+        shownBooks.append(shownBook)
         if let onRecordReadingStart {
             await onRecordReadingStart()
         }

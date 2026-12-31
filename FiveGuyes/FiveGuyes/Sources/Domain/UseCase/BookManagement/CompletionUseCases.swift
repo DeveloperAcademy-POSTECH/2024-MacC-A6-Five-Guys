@@ -108,7 +108,8 @@ struct CompleteBookUseCase {
         
         let updatedStatus = FGCompletionStatus(
             isCompleted: true,
-            reviewAfterCompletion: review
+            // 소감 없이 끝내도 다른 기기에서 받은 소감은 지우지 않는다.
+            reviewAfterCompletion: review.isEmpty ? currentBook.completionStatus.reviewAfterCompletion : review
         )
         
         let adjustedStartDate = min(currentBook.userSettings.startDate, completionDate)
