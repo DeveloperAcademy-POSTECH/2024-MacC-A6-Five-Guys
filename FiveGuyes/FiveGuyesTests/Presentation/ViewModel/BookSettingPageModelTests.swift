@@ -39,4 +39,15 @@ struct BookSettingPageModelTests {
 
         #expect(pageModel.currentPage == 5)
     }
+
+    @Test("BookSettingPageModel: 쪽수 단계의 다음을 두 번 눌러도 기간 단계를 건너뛰지 않음")
+    func bookSettingPage_nextPageFromSamePageTwice_movesOnce() {
+        let pageModel = BookSettingPageModel()
+        pageModel.nextPage()
+
+        pageModel.nextPage(from: .bookPageSetting)
+        pageModel.nextPage(from: .bookPageSetting)
+
+        #expect(pageModel.currentPage == BookSettingsPage.bookDurationSetting.rawValue)
+    }
 }
