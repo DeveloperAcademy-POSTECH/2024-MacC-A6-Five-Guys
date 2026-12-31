@@ -84,4 +84,81 @@ struct MainHomeViewModelTests {
         #expect(readingLibraryUseCase.rescheduleOnAppOpenCallCount == 1)
         #expect(viewModel.today() == today)
     }
+
+    @Test("MainHomeViewModel: 백그라운드에서 돌아오면 책과 오늘 분량, 알림을 다시 맞춘다")
+    func mainHome_d2_refreshAfterReturningToForeground_reloads() async {
+        let book = makeBook()
+        let readingLibraryUseCase = ReadingLibraryUseCaseStub(readingBooks: [book], completedBooks: [])
+        let homeNotificationUseCase = HomeNotificationUseCaseStub()
+        let viewModel = MainHomeViewModel(
+            readingLibraryUseCase: readingLibraryUseCase,
+            homeNotificationUseCase: homeNotificationUseCase
+        )
+        await viewModel.loadBooks()
+
+        // 백그라운드에 있는 동안 날짜가 바뀌어 저장된 일정이 달라진 상황
+        let nextDayBook = makeBook()
+        readingLibraryUseCase.fetchReadingBooksResult = [nextDayBook]
+        viewModel.noteAppEnteredBackground()
+        let overdueBooks = await viewModel.refreshAfterReturningToForeground(isHomeVisible: true)
+
+        #expect(overdueBooks?.isEmpty == true)
+        #expect(viewModel.readingBooks.map(\.id) == [nextDayBook.id])
+        #expect(readingLibraryUseCase.rescheduledBookIDs == [nextDayBook.id])
+        #expect(homeNotificationUseCase.setupNotificationsBookIDs == [nextDayBook.id])
+    }
+
+    @Test("MainHomeViewModel: 백그라운드에서 돌아왔을 때 목표일이 지난 책을 돌려준다")
+    func mainHome_refreshAfterReturningToForeground_returnsOverdueBooks() async {
+        let overdueBook = makeBook()
+        let readingLibraryUseCase = ReadingLibraryUseCaseStub(readingBooks: [overdueBook], completedBooks: [])
+        let viewModel = MainHomeViewModel(
+            readingLibraryUseCase: readingLibraryUseCase,
+            homeNotificationUseCase: HomeNotificationUseCaseStub()
+        )
+        await viewModel.loadBooks()
+
+        readingLibraryUseCase.rescheduleOnAppOpenError = ScheduleCalculationError.targetDatePassed
+        viewModel.noteAppEnteredBackground()
+        let overdueBooks = await viewModel.refreshAfterReturningToForeground(isHomeVisible: true)
+
+        #expect(overdueBooks?.map(\.id) == [overdueBook.id])
+    }
+
+    @Test("MainHomeViewModel: 백그라운드에 다녀오지 않았으면 다시 읽지 않는다")
+    func mainHome_refreshAfterReturningToForeground_skipsWithoutBackground() async {
+        let readingLibraryUseCase = ReadingLibraryUseCaseStub(readingBooks: [makeBook()], completedBooks: [])
+        let homeNotificationUseCase = HomeNotificationUseCaseStub()
+        let viewModel = MainHomeViewModel(
+            readingLibraryUseCase: readingLibraryUseCase,
+            homeNotificationUseCase: homeNotificationUseCase
+        )
+        await viewModel.loadBooks()
+
+        // 처음 켤 때와 알림 센터를 내렸다 올릴 때는 active만 온다.
+        let overdueBooks = await viewModel.refreshAfterReturningToForeground(isHomeVisible: true)
+
+        #expect(overdueBooks == nil)
+        #expect(readingLibraryUseCase.fetchLibrarySnapshotCallCount == 1)
+        #expect(readingLibraryUseCase.rescheduleOnAppOpenCallCount == 0)
+        #expect(homeNotificationUseCase.setupNotificationsCallCount == 0)
+    }
+
+    @Test("MainHomeViewModel: 홈이 보이지 않으면 건너뛰고, 다음 복귀에서 다시 시도하지 않는다")
+    func mainHome_refreshAfterReturningToForeground_skipsWhenHomeHidden() async {
+        let readingLibraryUseCase = ReadingLibraryUseCaseStub(readingBooks: [makeBook()], completedBooks: [])
+        let viewModel = MainHomeViewModel(
+            readingLibraryUseCase: readingLibraryUseCase,
+            homeNotificationUseCase: HomeNotificationUseCaseStub()
+        )
+        await viewModel.loadBooks()
+
+        viewModel.noteAppEnteredBackground()
+        let hidden = await viewModel.refreshAfterReturningToForeground(isHomeVisible: false)
+        let visibleWithoutBackground = await viewModel.refreshAfterReturningToForeground(isHomeVisible: true)
+
+        #expect(hidden == nil)
+        #expect(visibleWithoutBackground == nil)
+        #expect(readingLibraryUseCase.rescheduleOnAppOpenCallCount == 0)
+    }
 }

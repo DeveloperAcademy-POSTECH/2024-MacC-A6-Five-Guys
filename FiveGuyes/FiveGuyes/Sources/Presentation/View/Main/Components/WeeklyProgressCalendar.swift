@@ -71,6 +71,8 @@ struct WeeklyProgressCalendar: View {
             .onAppear(perform: updateWeeks)
             // 계획을 수정하고 홈으로 돌아오면 화면이 나타난 뒤에 새 기간이 들어온다.
             .onChange(of: userBook.userSettings, updateWeeks)
+            // 앱을 켜 둔 채 날짜가 바뀐 뒤 돌아오면 화면이 다시 나타나지 않고 오늘만 바뀐다.
+            .onChange(of: today.readingDateKey, updateWeeks)
             .onChange(of: currentWeekPageIndex) {
                 DispatchQueue.main.async {
                     proxy.scrollTo(currentWeekPageIndex, anchor: .center)

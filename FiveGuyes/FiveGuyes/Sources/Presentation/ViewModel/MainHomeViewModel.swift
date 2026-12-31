@@ -17,6 +17,9 @@ final class MainHomeViewModel {
     private let readingLibraryUseCase: any ReadingLibraryUsing
     private let homeNotificationUseCase: any HomeNotificationUsing
 
+    /// 앱이 백그라운드에 다녀왔는지. 그 사이 날짜가 바뀌었을 수 있어 돌아오면 홈을 다시 읽는다.
+    @ObservationIgnored private var hasEnteredBackground = false
+
     init(
         readingLibraryUseCase: any ReadingLibraryUsing,
         homeNotificationUseCase: any HomeNotificationUsing
@@ -68,6 +71,25 @@ final class MainHomeViewModel {
         }
 
         await loadBooks()
+        return overdueBooks
+    }
+
+    func noteAppEnteredBackground() {
+        hasEnteredBackground = true
+    }
+
+    /// 백그라운드에서 돌아왔을 때 홈의 책과 오늘 분량, 알림을 다시 맞춘다.
+    ///
+    /// - Parameter isHomeVisible: 홈이 화면에 보이는지. 다른 화면이 위에 있으면 홈으로 돌아올 때 다시 읽으므로 건너뛴다.
+    /// - Returns: 다시 읽었으면 목표일이 지난 책 목록, 건너뛰었으면 `nil`.
+    func refreshAfterReturningToForeground(isHomeVisible: Bool) async -> [FGUserBook]? {
+        guard hasEnteredBackground else { return nil }
+        hasEnteredBackground = false
+        guard isHomeVisible else { return nil }
+
+        await loadBooks()
+        let overdueBooks = await rescheduleOnAppOpen()
+        await setupNotificationsForCurrentBook()
         return overdueBooks
     }
 
