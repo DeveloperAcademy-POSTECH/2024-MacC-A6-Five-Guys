@@ -303,11 +303,19 @@ extension ReadingScheduleCalculatorTests {
 
         // 아직 안 읽음(50쪽)부터 마지막 쪽 직전(139쪽)까지, 정상으로 나올 수 있는 모든 기록
         for lastReadPage in 50...139 {
-            let progress = FGReadingProgress(dailyReadingRecords: [:], lastReadDate: nil, lastReadPage: lastReadPage)
+            // 어제까지 날마다(쉬는 날 포함) 기록한 상태
+            let pastRecords = Dictionary(uniqueKeysWithValues: (10..<todayDay).map {
+                ("2025-01-\($0)", ReadingRecord(targetPages: lastReadPage, pagesRead: lastReadPage))
+            })
+            let progress = FGReadingProgress(
+                dailyReadingRecords: pastRecords,
+                lastReadDate: today.addDays(-1),
+                lastReadPage: lastReadPage
+            )
             let remainingPages = 140 - lastReadPage
             let (daily, remainder) = remainingPages.quotientAndRemainder(dividingBy: readingDays.count)
 
-            var expected: [String: Int] = [:]
+            var expected = pastRecords.mapValues(\.targetPages)
             var targetPages = lastReadPage
             for (index, day) in readingDays.enumerated() {
                 targetPages += daily + (index >= readingDays.count - remainder ? 1 : 0)
@@ -350,5 +358,77 @@ extension ReadingScheduleCalculatorTests {
 
         #expect(result.dailyReadingRecords["2025-01-10"]?.pagesRead == 20)
         #expect(result.dailyReadingRecords["2025-01-31"]?.targetPages == 100)
+    }
+
+    @Test("서쪽으로 이동한 뒤 다시 나눌 때 이미 읽은 날에는 분량을 배정하지 않는다", arguments: [(10, 100, 100), (11, 60, 100)])
+    func reschedule_skipsAlreadyReadDay(endDay: Int, todayTarget: Int, lastTarget: Int) throws {
+        let original = makeSettings(
+            targetEndPage: 100,
+            startDate: makeDate("2025-01-08"),
+            targetEndDate: makeDate("2025-01-11")
+        )
+        let progress = try calculator.applyTodayReading(
+            settings: original,
+            progress: try calculator.createInitialSchedule(settings: original),
+            pagesRead: 20,
+            date: makeDate("2025-01-10")
+        ).progress
+        let today = makeDate("2025-01-09")
+        let settings = makeSettings(
+            targetEndPage: 100,
+            startDate: makeDate("2025-01-08"),
+            targetEndDate: makeDate("2025-01-\(endDay)")
+        )
+
+        let result = try calculator.rescheduleForSettingsChange(newSettings: settings, progress: progress, today: today)
+        let plan = calculator.remainingPlan(settings: settings, progress: progress, today: today)
+        let unreadTargets = result.dailyReadingRecords.filter { $0.value.pagesRead == 0 && $0.key >= "2025-01-09" }
+
+        #expect(result.dailyReadingRecords["2025-01-10"]?.pagesRead == 20)
+        #expect(result.dailyReadingRecords["2025-01-09"]?.targetPages == todayTarget)
+        #expect(unreadTargets.values.map(\.targetPages).max() == lastTarget)
+        #expect(plan == RemainingReadingPlan(days: endDay - 9, pagesPerDay: 80 / (endDay - 9)))
+
+        // 9일 목표를 채우면 다음 알림은 남은 분량이 있는 날로만 간다. 10일로 줄였으면 9일에 다 읽어 남지 않는다.
+        let recorded = try calculator.applyTodayReading(
+            settings: settings,
+            progress: result,
+            pagesRead: todayTarget,
+            date: today
+        ).progress
+        let nextDay = recorded.findNextReadingDay(today: today)
+        #expect(nextDay == (todayTarget == 100 ? nil : makeDate("2025-01-11")))
+        if nextDay != nil {
+            #expect(recorded.findNextReadingPages(for: settings, today: today) == 40)
+        }
+    }
+
+    @Test("서쪽으로 이동한 뒤 남은 날이 모두 이미 읽은 날이어도 덜 읽은 기록을 저장할 수 있다")
+    func applyTodayReading_savesWhenOnlyReadDaysRemain() throws {
+        let settings = makeSettings(
+            targetEndPage: 100,
+            startDate: makeDate("2025-01-08"),
+            targetEndDate: makeDate("2025-01-10")
+        )
+        let progress = FGReadingProgress(
+            dailyReadingRecords: [
+                "2025-01-08": ReadingRecord(targetPages: 33, pagesRead: 0),
+                "2025-01-09": ReadingRecord(targetPages: 100, pagesRead: 0),
+                "2025-01-10": ReadingRecord(targetPages: 20, pagesRead: 20)
+            ],
+            lastReadDate: makeDate("2025-01-10"),
+            lastReadPage: 20
+        )
+
+        let result = try calculator.applyTodayReading(
+            settings: settings,
+            progress: progress,
+            pagesRead: 60,
+            date: makeDate("2025-01-09")
+        ).progress
+
+        #expect(result.lastReadPage == 60)
+        #expect(result.dailyReadingRecords["2025-01-09"]?.pagesRead == 60)
+        #expect(result.dailyReadingRecords["2025-01-10"]?.pagesRead == 20)
     }
 }
