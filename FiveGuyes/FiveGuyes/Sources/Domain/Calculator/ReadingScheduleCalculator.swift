@@ -305,7 +305,7 @@ struct ReadingScheduleCalculator {
             to: settings.targetEndDate,
             excluding: settings.excludedReadingDays
         )) ?? 0
-        let remainingPages = settings.targetEndPage - progress.lastReadPage
+        let remainingPages = settings.targetEndPage - max(progress.lastReadPage, settings.startPage - 1)
 
         guard remainingDays > 0, remainingPages > 0 else {
             return RemainingReadingPlan(days: remainingDays, pagesPerDay: 0)
@@ -360,6 +360,8 @@ struct ReadingScheduleCalculator {
             excluding: settings.excludedReadingDays
         )
 
+        // 시작 쪽보다 앞(음수 포함)을 기록했어도 책의 시작 쪽부터 나눈다.
+        let startPageExclusive = max(startPageExclusive, settings.startPage - 1)
         let startPage = startPageExclusive + 1
         let endPage = settings.targetEndPage
 

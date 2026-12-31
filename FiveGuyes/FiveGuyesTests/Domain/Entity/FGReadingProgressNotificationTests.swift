@@ -29,7 +29,7 @@ struct FGReadingProgressNotificationTests {
 
     @Test("findNextReadingPages는 일정이 다음 독서일에 배정한 분량을 돌려준다")
     func findNextReadingPages_d9_usesScheduledTargetOfNextReadingDay() {
-        let settings = makeSettings(targetEndPage: 300, targetEndDate: makeDate("2025-01-10"))
+        let settings = makeSettings(targetEndPage: 180, targetEndDate: makeDate("2025-01-05"))
         let progress = FGReadingProgress(
             dailyReadingRecords: [
                 "2025-01-03": ReadingRecord(targetPages: 120, pagesRead: 120),
@@ -45,7 +45,13 @@ struct FGReadingProgressNotificationTests {
 
     @Test("findNextReadingPages는 쉬는 날을 건너뛴 다음 독서일의 분량을 돌려준다")
     func findNextReadingPages_d9_skipsRestDays() {
-        let settings = makeSettings(targetEndPage: 300, targetEndDate: makeDate("2025-01-10"))
+        let settings = FGUserSetting(
+            startPage: 1,
+            targetEndPage: 165,
+            startDate: makeDate("2025-01-01"),
+            targetEndDate: makeDate("2025-01-06"),
+            excludedReadingDays: [makeDate("2025-01-04"), makeDate("2025-01-05")]
+        )
         let progress = FGReadingProgress(
             dailyReadingRecords: [
                 "2025-01-03": ReadingRecord(targetPages: 120, pagesRead: 120),
@@ -74,7 +80,7 @@ struct FGReadingProgressNotificationTests {
 
     @Test("findNextReadingPages는 배정된 목표가 읽은 쪽보다 크지 않으면 1쪽으로 한다")
     func findNextReadingPages_d9_clampsToOnePage() {
-        let settings = makeSettings(targetEndPage: 300, targetEndDate: makeDate("2025-01-10"))
+        let settings = makeSettings(targetEndPage: 120, targetEndDate: makeDate("2025-01-04"))
         let progress = FGReadingProgress(
             dailyReadingRecords: [
                 "2025-01-03": ReadingRecord(targetPages: 120, pagesRead: 120),
@@ -189,6 +195,35 @@ struct FGReadingProgressNotificationTests {
             today: makeDate("2025-01-05")
         )
         #expect(pages == 45)
+    }
+
+    @Test("시작 쪽보다 앞을 기록해도 홈의 목표 쪽과 알림의 분량이 맞는다", arguments: [10, -1])
+    func findNextReadingPages_d9_matchesHomeAfterRecordBeforeStartPage(pagesRead: Int) throws {
+        let calculator = ReadingScheduleCalculator()
+        let settings = FGUserSetting(
+            startPage: 51,
+            targetEndPage: 140,
+            startDate: makeDate("2025-01-01"),
+            targetEndDate: makeDate("2025-01-04"),
+            excludedReadingDays: []
+        )
+        var progress = try calculator.createInitialSchedule(settings: settings)
+        for (day, page) in [("2025-01-01", 90), ("2025-01-02", pagesRead)] {
+            progress = try calculator.applyTodayReading(
+                settings: settings,
+                progress: progress,
+                pagesRead: page,
+                date: makeDate(day)
+            ).progress
+        }
+
+        let nextDay = makeDate("2025-01-03")
+        let home = try calculator.rescheduleOnAppOpen(settings: settings, progress: progress, today: nextDay)
+
+        #expect(home.getDailyReadingRecord(for: nextDay)?.targetPages == 95)
+        // 기록한 날 저녁에 예약해도, 다음 날 아침에 예약해도 51~95쪽의 45쪽이다.
+        #expect(progress.findNextReadingPages(for: settings, today: makeDate("2025-01-02")) == 45)
+        #expect(progress.findNextReadingPages(for: settings, today: nextDay) == 45)
     }
 
     @Test("기록한 뒤 기기 날짜를 되돌려도 알림 날짜의 분량을 돌려준다")
