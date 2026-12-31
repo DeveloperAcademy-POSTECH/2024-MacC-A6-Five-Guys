@@ -398,8 +398,8 @@ struct SwiftDataBookRepoTests {
 
     // MARK: - Migration Tests
 
-    @Test("fetch 시 legacy 읽기 키를 현재 정책 키로 1회 마이그레이션한다")
-    func testFetchMigratesLegacyReadingRecordKeys() async throws {
+    @Test("fetch 시 저장된 읽기 기록의 값을 1회 정리하고 완료 플래그를 남긴다")
+    func testFetchNormalizesStoredReadingRecordsOnce() async throws {
         let container = try createInMemoryContainer()
         let migrationStorage = createMigrationStorage()
         let repo = SwiftDataBookRepo(
@@ -410,7 +410,7 @@ struct SwiftDataBookRepoTests {
 
         let legacyBook = createTestBook().toUserBookV2()
         legacyBook.readingProgress.readingRecords = [
-            "2025-01-09": ReadingRecord(targetPages: 10, pagesRead: 10)
+            "2025-01-10": ReadingRecord(targetPages: 5, pagesRead: 10, timeZoneID: " ")
         ]
         legacyBook.readingProgress.lastReadDate = makeDate("2025-01-10")
         legacyBook.readingProgress.lastPagesRead = 10
@@ -420,12 +420,91 @@ struct SwiftDataBookRepoTests {
 
         let migratedBook = try await repo.fetchBook(by: legacyBook.id)
 
-        #expect(migratedBook.readingProgress.dailyReadingRecords["2025-01-09"] == nil)
-        #expect(migratedBook.readingProgress.dailyReadingRecords["2025-01-10"] != nil)
+        #expect(
+            migratedBook.readingProgress.dailyReadingRecords["2025-01-10"]
+                == ReadingRecord(targetPages: 10, pagesRead: 10, timeZoneID: ReadingRecord.legacyDefaultTimeZoneID)
+        )
         #expect(migrationStorage.userDefaults.bool(forKey: migrationStorage.completionKey) == true)
     }
 
-    @Test("prewarm은 fetch 이전에 legacy 키 마이그레이션을 수행한다")
+    @Test(
+        "마지막 기록 시각의 날짜가 최근 기록의 키와 하루 달라도 기록 날짜를 옮기지 않는다",
+        arguments: [-1, 1]
+    )
+    func testMigrationKeepsRecordKeysWhenLastReadDateIsOneDayOff(dayOffset: Int) async throws {
+        // 시간대가 바뀌면 같은 lastReadDate가 지금 시간대에서는 다른 날짜로 읽힌다.
+        // 서울 아침 기록을 뉴욕·런던에서 열면 하루 이르게, 서울 새벽 기록(전날 몫)을 시드니에서 열면 하루 늦게 읽힌다.
+        // v1.2.0은 lastReadDate를 4시간 빼지 않고 저장해, 자정~4시 기록이 같은 시간대에서도 하루 늦게 읽힌다.
+        let container = try createInMemoryContainer()
+        let migrationStorage = createMigrationStorage()
+        let repo = SwiftDataBookRepo(
+            modelContainer: container,
+            migrationUserDefaults: migrationStorage.userDefaults,
+            migrationCompletionKey: migrationStorage.completionKey
+        )
+
+        let records = [
+            "2025-01-08": ReadingRecord(targetPages: 10, pagesRead: 10),
+            "2025-01-09": ReadingRecord(targetPages: 20, pagesRead: 20),
+            "2025-01-10": ReadingRecord(targetPages: 30, pagesRead: 30),
+            "2025-01-11": ReadingRecord(targetPages: 40, pagesRead: 0)
+        ]
+        let book = createTestBook().toUserBookV2()
+        book.readingProgress.readingRecords = records
+        book.readingProgress.lastReadDate = makeDate("2025-01-10").addDays(dayOffset)
+        book.readingProgress.lastPagesRead = 30
+
+        container.mainContext.insert(book)
+        try container.mainContext.save()
+
+        // 완료 플래그가 없을 때(업데이트 직후)와 있을 때(그 뒤의 모든 조회) 둘 다 옮기지 않는다.
+        let firstFetch = try await repo.fetchBook(by: book.id)
+        #expect(firstFetch.readingProgress.dailyReadingRecords == records)
+        #expect(migrationStorage.userDefaults.bool(forKey: migrationStorage.completionKey) == true)
+
+        let secondFetch = try await repo.fetchBook(by: book.id)
+        #expect(secondFetch.readingProgress.dailyReadingRecords == records)
+        #expect(secondFetch.userSettings.startDateKey == firstFetch.userSettings.startDateKey)
+    }
+
+    @Test("lastReadDate를 다른 시간대의 시각으로 저장한 기록도 날짜를 옮기지 않는다")
+    func testMigrationKeepsRecordKeysForLastReadDateFromAnotherTimeZone() async throws {
+        let container = try createInMemoryContainer()
+        let migrationStorage = createMigrationStorage()
+        migrationStorage.userDefaults.set(true, forKey: migrationStorage.completionKey)
+        let repo = SwiftDataBookRepo(
+            modelContainer: container,
+            migrationUserDefaults: migrationStorage.userDefaults,
+            migrationCompletionKey: migrationStorage.completionKey
+        )
+
+        let records = [
+            "2025-01-09": ReadingRecord(targetPages: 10, pagesRead: 10, timeZoneID: "Asia/Seoul"),
+            "2025-01-10": ReadingRecord(targetPages: 20, pagesRead: 20, timeZoneID: "Asia/Seoul")
+        ]
+        // 2025-01-10 독서일의 시작과 끝 근처(UTC로 앞뒤 14시간). 테스트를 어느 시간대에서 돌려도
+        // 둘 중 하나는 지금 시간대에서 1월 10일이 아닌 날짜로 읽힌다.
+        let lastReadDates = [
+            makeUTCDate(year: 2025, month: 1, day: 9, hour: 10),
+            makeUTCDate(year: 2025, month: 1, day: 10, hour: 0),
+            makeUTCDate(year: 2025, month: 1, day: 11, hour: 14)
+        ]
+
+        for lastReadDate in lastReadDates {
+            let book = createTestBook().toUserBookV2()
+            book.readingProgress.readingRecords = records
+            book.readingProgress.lastReadDate = lastReadDate
+            book.readingProgress.lastPagesRead = 20
+
+            container.mainContext.insert(book)
+            try container.mainContext.save()
+
+            let fetchedBook = try await repo.fetchBook(by: book.id)
+            #expect(fetchedBook.readingProgress.dailyReadingRecords == records)
+        }
+    }
+
+    @Test("prewarm은 fetch 이전에 읽기 기록의 값을 정리한다")
     func testPrewarmMigratesBeforeFetchBoundary() async throws {
         let container = try createInMemoryContainer()
         let migrationStorage = createMigrationStorage()
@@ -437,7 +516,7 @@ struct SwiftDataBookRepoTests {
 
         let legacyBook = createTestBook().toUserBookV2()
         legacyBook.readingProgress.readingRecords = [
-            "2025-01-09": ReadingRecord(targetPages: 10, pagesRead: 10)
+            "2025-01-10": ReadingRecord(targetPages: 5, pagesRead: 10)
         ]
         legacyBook.readingProgress.lastReadDate = makeDate("2025-01-10")
         legacyBook.readingProgress.lastPagesRead = 10
@@ -456,13 +535,11 @@ struct SwiftDataBookRepoTests {
         fetchDescriptor.fetchLimit = 1
         let storedBook = try container.mainContext.fetch(fetchDescriptor).first
 
-        #expect(storedBook?.readingProgress.readingRecords["2025-01-09"] == nil)
-        #expect(storedBook?.readingProgress.readingRecords["2025-01-10"] != nil)
+        #expect(storedBook?.readingProgress.readingRecords["2025-01-10"]?.targetPages == 10)
         #expect(migrationStorage.userDefaults.bool(forKey: migrationStorage.completionKey) == true)
 
         let fetchedBook = try await repo.fetchBook(by: legacyBookID)
-        #expect(fetchedBook.readingProgress.dailyReadingRecords["2025-01-09"] == nil)
-        #expect(fetchedBook.readingProgress.dailyReadingRecords["2025-01-10"] != nil)
+        #expect(fetchedBook.readingProgress.dailyReadingRecords["2025-01-10"]?.targetPages == 10)
     }
 
     @Test("legacy 완료 키가 true여도 재보정 신호가 없으면 마이그레이션을 건너뛴다")
@@ -493,7 +570,7 @@ struct SwiftDataBookRepoTests {
         #expect(migrationStorage.userDefaults.bool(forKey: migrationStorage.completionKey) == true)
     }
 
-    @Test("마이그레이션 완료 플래그가 true여도 legacy 읽기 키 재유입 시 자동 재보정한다")
+    @Test("마이그레이션 완료 플래그가 true여도 정리할 값이 다시 들어오면 자동 재보정한다")
     func testMigrationRemediatesReintroducedLegacyRecordWhenFlagAlreadyTrue() async throws {
         let container = try createInMemoryContainer()
         let migrationStorage = createMigrationStorage()
@@ -505,7 +582,7 @@ struct SwiftDataBookRepoTests {
 
         let firstLegacyBook = createTestBook().toUserBookV2()
         firstLegacyBook.readingProgress.readingRecords = [
-            "2025-01-09": ReadingRecord(targetPages: 10, pagesRead: 10)
+            "2025-01-10": ReadingRecord(targetPages: 5, pagesRead: 10)
         ]
         firstLegacyBook.readingProgress.lastReadDate = makeDate("2025-01-10")
         firstLegacyBook.readingProgress.lastPagesRead = 10
@@ -518,7 +595,7 @@ struct SwiftDataBookRepoTests {
 
         let reintroducedLegacyBook = createTestBook().toUserBookV2()
         reintroducedLegacyBook.readingProgress.readingRecords = [
-            "2025-01-09": ReadingRecord(targetPages: 20, pagesRead: 20)
+            "2025-01-10": ReadingRecord(targetPages: 5, pagesRead: 20)
         ]
         reintroducedLegacyBook.readingProgress.lastReadDate = makeDate("2025-01-10")
         reintroducedLegacyBook.readingProgress.lastPagesRead = 20
@@ -528,34 +605,7 @@ struct SwiftDataBookRepoTests {
 
         let fetchedSecondBook = try await repo.fetchBook(by: reintroducedLegacyBook.id)
 
-        #expect(fetchedSecondBook.readingProgress.dailyReadingRecords["2025-01-09"] == nil)
-        #expect(fetchedSecondBook.readingProgress.dailyReadingRecords["2025-01-10"] != nil)
-    }
-
-    @Test("day shift 추론이 ±1 범위를 벗어나면 이동하지 않는다")
-    func testMigrationDoesNotShiftWhenDiffExceedsGuardRange() async throws {
-        let container = try createInMemoryContainer()
-        let migrationStorage = createMigrationStorage()
-        let repo = SwiftDataBookRepo(
-            modelContainer: container,
-            migrationUserDefaults: migrationStorage.userDefaults,
-            migrationCompletionKey: migrationStorage.completionKey
-        )
-
-        let legacyBook = createTestBook().toUserBookV2()
-        legacyBook.readingProgress.readingRecords = [
-            "2025-01-07": ReadingRecord(targetPages: 10, pagesRead: 10)
-        ]
-        legacyBook.readingProgress.lastReadDate = makeDate("2025-01-10")
-        legacyBook.readingProgress.lastPagesRead = 10
-
-        container.mainContext.insert(legacyBook)
-        try container.mainContext.save()
-
-        let fetchedBook = try await repo.fetchBook(by: legacyBook.id)
-
-        #expect(fetchedBook.readingProgress.dailyReadingRecords["2025-01-07"] != nil)
-        #expect(fetchedBook.readingProgress.dailyReadingRecords["2025-01-10"] == nil)
+        #expect(fetchedSecondBook.readingProgress.dailyReadingRecords["2025-01-10"]?.targetPages == 20)
     }
 
     @Test("마이그레이션은 레코드를 정규화한다")

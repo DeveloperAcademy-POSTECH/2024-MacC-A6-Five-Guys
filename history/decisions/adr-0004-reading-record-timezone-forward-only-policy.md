@@ -5,6 +5,7 @@
 - Owners: FiveGuyes team
 - Related:
   - [ADR-0003](adr-0003-reading-record-key-migration-policy.md)
+  - [ADR-0010](adr-0010-reading-record-keys-are-never-reinferred.md) (마이그레이션도 과거 키를 옮기지 않게 함)
 
 ## Decision
 

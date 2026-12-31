@@ -48,22 +48,4 @@ struct ReadingRecordTimeZoneTests {
         let normalized = ReadingRecord.normalizedTimeZoneID("   ")
         #expect(normalized == ReadingRecord.legacyDefaultTimeZoneID)
     }
-
-    @Test("공용 병합 함수는 lhs가 legacy이고 rhs가 비-legacy면 rhs를 우선한다")
-    func mergedTimeZoneID_prefersNonLegacyWhenLhsIsLegacy() {
-        let merged = ReadingRecord.mergedTimeZoneID(
-            lhs: ReadingRecord.legacyDefaultTimeZoneID,
-            rhs: "America/Los_Angeles"
-        )
-        #expect(merged == "America/Los_Angeles")
-    }
-
-    @Test("공용 병합 함수는 lhs가 비-legacy면 lhs를 유지한다")
-    func mergedTimeZoneID_keepsLhsWhenLhsIsNonLegacy() {
-        let merged = ReadingRecord.mergedTimeZoneID(
-            lhs: "Europe/London",
-            rhs: "America/Los_Angeles"
-        )
-        #expect(merged == "Europe/London")
-    }
 }

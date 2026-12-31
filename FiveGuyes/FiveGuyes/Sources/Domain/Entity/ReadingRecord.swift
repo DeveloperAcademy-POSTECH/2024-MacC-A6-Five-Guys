@@ -56,17 +56,4 @@ struct ReadingRecord: Codable, Hashable {
         }
         return rawTimeZoneID
     }
-
-    /// 동일 키 충돌 시 기존 값(lhs)을 우선하되, legacy 기본값만 가진 경우 rhs의 비-legacy 값을 채택한다.
-    static func mergedTimeZoneID(lhs: String?, rhs: String?) -> String {
-        let lhsNormalized = normalizedTimeZoneID(lhs)
-        let rhsNormalized = normalizedTimeZoneID(rhs)
-
-        if lhsNormalized == legacyDefaultTimeZoneID,
-           rhsNormalized != legacyDefaultTimeZoneID {
-            return rhsNormalized
-        }
-
-        return lhsNormalized
-    }
 }
