@@ -85,6 +85,7 @@ struct BookCompletionUseCase: BookCompletionUsing {
 struct CompleteBookUseCase {
     let repo: BookRepo
     let notificationScheduler: any ReadingNotificationScheduling
+    let analyticsLogger: any AnalyticsEventLogging
     
     func execute(id: UUID, completionDate: Date, review: String) async throws {
         let currentBook = try await repo.fetchBook(by: id)
@@ -104,8 +105,25 @@ struct CompleteBookUseCase {
         )
         
         try await repo.updateCompletionStatus(bookId: id, status: updatedStatus)
+        // 완독 상태가 저장되면 다시 시도해도 이미 완독한 책이 되므로, 설정 저장보다 먼저 남긴다.
+        logCompletionIfNeeded(previousBook: currentBook)
         try await repo.updateSettings(bookId: id, settings: updatedSettings)
         await notificationScheduler.clearRequests()
+    }
+
+    /// 이미 완독한 책을 다시 완독 처리하면 남기지 않습니다.
+    private func logCompletionIfNeeded(previousBook: FGUserBook) {
+        guard !previousBook.completionStatus.isCompleted else { return }
+
+        let progress = previousBook.readingProgress
+        let settings = previousBook.userSettings
+        let isFinished = progress.lastReadPage >= settings.targetEndPage
+        analyticsLogger.log(.bookCompleted(
+            isbn13: previousBook.bookMetaData.isbn13,
+            type: isFinished ? .finished : .endedEarly,
+            plannedPages: settings.targetEndPage - settings.startPage + 1,
+            readingDays: progress.dailyReadingRecords.values.filter { $0.pagesRead > 0 }.count
+        ))
     }
 }
 
