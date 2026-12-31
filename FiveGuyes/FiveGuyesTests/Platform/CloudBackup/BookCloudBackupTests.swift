@@ -47,6 +47,19 @@ struct BookCloudBackupTests {
         #expect(device.engine.pendingIDs.isEmpty)
     }
 
+    @Test("저장소가 다듬은 값 때문에 다음 실행에서 다시 올리지 않는다")
+    func normalizedBook_isUploadedOnce() async throws {
+        let device = try BackupTestDevice(server: server)
+        // 목표 20쪽인 날 25쪽을 읽었다. 저장소는 이날 목표를 25쪽으로 바꿔 저장한다.
+        try await device.repo.addBook(CloudBackupFixture.book())
+        await device.sync()
+
+        device.relaunch()
+        await device.sync()
+
+        #expect(server.savedCount == 1)
+    }
+
     @Test("받은 책을 저장한 일은 다시 올리지 않는다")
     func restoredBooks_areNotUploadedBack() async throws {
         let book = CloudBackupFixture.book()

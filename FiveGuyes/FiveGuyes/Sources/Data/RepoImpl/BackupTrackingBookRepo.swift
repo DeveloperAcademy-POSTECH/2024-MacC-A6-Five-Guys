@@ -32,12 +32,12 @@ final class BackupTrackingBookRepo: BookRepo {
 
     func addBook(_ book: FGUserBook) async throws {
         try await base.addBook(book)
-        tracker.bookWasAdded(book)
+        tracker.bookWasAdded(await storedBook(id: book.id) ?? book)
     }
 
     func updateBook(_ book: FGUserBook) async throws {
         try await base.updateBook(book)
-        tracker.bookWasUpdated(book)
+        await trackStoredBook(id: book.id)
     }
 
     func deleteBook(by id: UUID) async throws {
@@ -60,9 +60,14 @@ final class BackupTrackingBookRepo: BookRepo {
         await trackStoredBook(id: bookId)
     }
 
-    /// 다시 읽지 못해도 저장은 끝났으므로 오류로 올리지 않는다. 놓친 변경은 다음 실행 때 백업이 찾아낸다.
+    /// 놓친 변경은 다음 실행 때 백업이 찾아낸다.
     private func trackStoredBook(id: UUID) async {
-        guard let book = try? await base.fetchBook(by: id) else { return }
+        guard let book = await storedBook(id: id) else { return }
         tracker.bookWasUpdated(book)
+    }
+
+    /// 저장소가 값을 다듬어 저장하므로 넘긴 값 대신 저장된 값을 읽는다. 저장은 끝났으므로 읽지 못해도 오류로 올리지 않는다.
+    private func storedBook(id: UUID) async -> FGUserBook? {
+        try? await base.fetchBook(by: id)
     }
 }
