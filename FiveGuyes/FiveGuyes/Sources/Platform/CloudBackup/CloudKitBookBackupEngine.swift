@@ -277,11 +277,13 @@ extension CloudKitBookBackupEngine: CKSyncEngineDelegate {
         let finishedDeletions = pendingChanges.filter(isFinishedDeletion)
         syncEngine.state.remove(pendingRecordZoneChanges: finishedDeletions)
         let changes = pendingChanges.filter { !finishedDeletions.contains($0) }
-        isSending = !changes.isEmpty
+        guard !changes.isEmpty else { return nil }
+
+        isSending = true
         let batch = await CKSyncEngine.RecordZoneChangeBatch(pendingChanges: changes) { recordID in
             await self.recordToSave(recordID, syncEngine: syncEngine)
         }
-        if batch == nil { isSending = false }
+        if batch == nil, syncEngine === engine { isSending = false }
         return batch
     }
 
