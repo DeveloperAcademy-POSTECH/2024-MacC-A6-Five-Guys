@@ -33,14 +33,6 @@ struct ReadingDateEditView: View {
         )
     }
 
-    private var selectedPeriod: ReadingPlanPeriod {
-        ReadingPlanPeriod(
-            startDate: calendarCellModel.getStartDate(),
-            endDate: calendarCellModel.getEndDate(),
-            excludedReadingDays: calendarCellModel.getExcludedDates()
-        )
-    }
-
     init(
         userBook: FGUserBook,
         viewModel: ReadingDateEditViewModel,
@@ -101,7 +93,7 @@ struct ReadingDateEditView: View {
                 return .proceed
             }
         )
-        .onChange(of: selectedPeriod, initial: true) { _, period in
+        .onChange(of: calendarCellModel.selectedPeriod, initial: true) { _, period in
             viewModel.updatePeriod(period)
         }
     }
@@ -113,7 +105,12 @@ struct ReadingDateEditView: View {
 
             DividerLine()
 
-            ReadingDatePickerView(today: today, calendarCalculator: calendarCalculator, calendarCellManager: calendarCellModel)
+            ReadingDatePickerView(
+                today: today,
+                calendarCalculator: calendarCalculator,
+                calendarCellManager: calendarCellModel,
+                hasReadingDays: viewModel.hasReadingDays(in:)
+            )
 
             DividerLine()
 

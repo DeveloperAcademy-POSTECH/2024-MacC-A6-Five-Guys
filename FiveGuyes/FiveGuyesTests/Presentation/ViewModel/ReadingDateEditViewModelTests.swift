@@ -114,6 +114,18 @@ struct ReadingDateEditViewModelTests {
         #expect(viewModel.canSubmit)
     }
 
+    @Test("ReadingDateEditViewModel: 기간을 반영하기 전에 읽을 날이 있는지 확인할 수 있다")
+    func readingDateEdit_hasReadingDays() {
+        let readingPlanUseCase = ReadingPlanUseCaseStub()
+        let viewModel = ReadingDateEditViewModel(userBook: makeBook(), readingPlanUseCase: readingPlanUseCase)
+
+        #expect(viewModel.hasReadingDays(in: makePeriod()))
+        #expect(viewModel.planStatus == .periodIncomplete)
+
+        readingPlanUseCase.remainingPlanResult = RemainingReadingPlan(days: 0, pagesPerDay: 0)
+        #expect(!viewModel.hasReadingDays(in: makePeriod()))
+    }
+
     private func makePeriod() -> ReadingPlanPeriod {
         ReadingPlanPeriod(
             startDate: makeDate("2025-01-01"),

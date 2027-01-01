@@ -28,6 +28,41 @@ struct DailyProgressViewModelTests {
         #expect(viewModel.showTargetExceededAlert)
     }
 
+    @Test("DailyProgressViewModel: 오늘 기록보다 더 읽은 쪽이 있으면 그 쪽을 기본값으로 채운다", arguments: [
+        (0, 46), // 오늘 아직 읽지 않음: 오늘 목표
+        (20, 60) // 서쪽으로 이동해 전날에 60쪽까지 읽은 뒤 이미 20쪽을 기록한 날이 됨
+    ])
+    func dailyProgress_preloadPages(pagesReadToday: Int, expectedPages: Int) {
+        let today = makeDate("2025-01-10")
+        let dailyReadingUseCase = DailyReadingUseCaseStub()
+        dailyReadingUseCase.todayValue = today
+        let viewModel = DailyProgressViewModel(
+            dailyReadingUseCase: dailyReadingUseCase,
+            bookCompletionUseCase: BookCompletionUseCaseStub()
+        )
+        let base = makeBook()
+        let book = FGUserBook(
+            id: base.id,
+            bookMetaData: base.bookMetaData,
+            userSettings: base.userSettings,
+            readingProgress: FGReadingProgress(
+                dailyReadingRecords: [
+                    "2025-01-10": ReadingRecord(
+                        targetPages: pagesReadToday > 0 ? pagesReadToday : 46,
+                        pagesRead: pagesReadToday
+                    )
+                ],
+                lastReadDate: makeDate("2025-01-09"),
+                lastReadPage: pagesReadToday > 0 ? 60 : 20
+            ),
+            completionStatus: base.completionStatus
+        )
+
+        viewModel.preloadPages(userBook: book)
+
+        #expect(viewModel.pagesToReadToday == expectedPages)
+    }
+
     @Test("DailyProgressViewModel: 완독 결과일 때 완독 화면 이동 결과 반환")
     func dailyProgress_completedOutcome() async {
         let book = makeBook()

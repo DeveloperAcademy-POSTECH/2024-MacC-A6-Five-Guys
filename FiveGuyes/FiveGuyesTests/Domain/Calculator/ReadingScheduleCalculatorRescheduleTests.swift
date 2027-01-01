@@ -447,6 +447,54 @@ extension ReadingScheduleCalculatorTests {
         #expect(plan == RemainingReadingPlan(days: expectedDays, pagesPerDay: expectedDays * 70))
     }
 
+    @Test("설정 변경 - 남은 쪽이 있는데 읽을 날이 없으면 저장할 일정을 만들지 않는다")
+    func rescheduleForSettingsChange_withoutReadingDays_throws() {
+        let today = makeDate("2025-01-09")
+        let settings = makeSettings(
+            targetEndPage: 100,
+            startDate: makeDate("2025-01-08"),
+            targetEndDate: makeDate("2025-01-10")
+        )
+        let progress = FGReadingProgress(
+            dailyReadingRecords: [
+                "2025-01-09": ReadingRecord(targetPages: 30, pagesRead: 30),
+                "2025-01-10": ReadingRecord(targetPages: 20, pagesRead: 20)
+            ],
+            lastReadDate: today,
+            lastReadPage: 30
+        )
+
+        do {
+            _ = try calculator.rescheduleForSettingsChange(newSettings: settings, progress: progress, today: today)
+            Issue.record("읽을 날이 없으면 오류를 던져야 한다")
+        } catch ScheduleCalculationError.noReadingDays {
+        } catch {
+            Issue.record("예상하지 못한 오류: \(error)")
+        }
+    }
+
+    @Test("옛 버전이 다른 숫자로 저장한 날짜 키가 있어도 목표일까지 분량을 나눈다")
+    func rescheduleOnAppOpen_nonCanonicalReadKey_reachesTargetDay() throws {
+        let settings = makeSettings(
+            targetEndPage: 100,
+            startDate: makeDate("2025-01-08"),
+            targetEndDate: makeDate("2025-01-11")
+        )
+        let today = makeDate("2025-01-09")
+        let progress = FGReadingProgress(
+            dailyReadingRecords: ["٢٠٢٥-٠١-٠٩": ReadingRecord(targetPages: 20, pagesRead: 20)],
+            lastReadDate: today,
+            lastReadPage: 20
+        )
+
+        let records = try calculator.rescheduleOnAppOpen(settings: settings, progress: progress, today: today).dailyReadingRecords
+
+        #expect(records["2025-01-09"]?.targetPages == 46)
+        #expect(records["2025-01-10"]?.targetPages == 73)
+        #expect(records["2025-01-11"]?.targetPages == 100)
+        #expect(records["٢٠٢٥-٠١-٠٩"]?.pagesRead == 20)
+    }
+
     private func remainingPlanAfterMovingWest(
         endDay: Int,
         pagesReadToday: Int,

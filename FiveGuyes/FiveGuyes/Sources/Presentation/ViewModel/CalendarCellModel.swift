@@ -12,6 +12,16 @@ import Foundation
 /// 특정 날짜의 상태를 판별하는 메서드를 제공합니다.
 @Observable
 final class CalendarCellModel {
+    /// 날짜를 눌렀을 때 사용자에게 알려야 하는 결과
+    enum SelectionNotice {
+        /// 지난 날짜라 선택하지 않음
+        case pastDate
+        /// 선택하면 읽을 날이 없어져 선택하지 않음
+        case periodWithoutReadingDays
+        /// 쉬는 날을 바꿨더니 읽을 날이 없음
+        case restDaysWithoutReadingDays
+    }
+
     // MARK: - Properties
 
     /// 오늘 날짜 (시간 제외)
@@ -52,6 +62,11 @@ final class CalendarCellModel {
     }
 
     // MARK: - Public Methods
+
+    /// 지금 고른 기간과 쉬는 날
+    var selectedPeriod: ReadingPlanPeriod {
+        ReadingPlanPeriod(startDate: startDate, endDate: endDate, excludedReadingDays: excludedDates)
+    }
 
     /// 시작 날짜와 종료 날짜가 설정되었는지 확인합니다.
     /// - Returns: 두 날짜가 설정되었으면 `true`, 그렇지 않으면 `false`.
@@ -96,18 +111,21 @@ final class CalendarCellModel {
     /// 선택된 날짜에 따라 상태를 업데이트합니다.
     /// - Parameters:
     ///   - date: 선택된 날짜
-    ///   - onPastDateSelected: 과거 날짜를 선택했을 때 실행할 클로저
-    func updateCellSelection(for date: Date, onPastDateSelected: () -> Void) {
+    ///   - hasReadingDays: 기간에 읽을 날이 있는지 판단하는 클로저
+    /// - Returns: 사용자에게 알릴 결과. 없으면 `nil`.
+    func updateCellSelection(for date: Date, hasReadingDays: (ReadingPlanPeriod) -> Bool) -> SelectionNotice? {
         let day = calendar.startOfDay(for: date)
 
         guard day >= today else {
-            onPastDateSelected()
-            return
+            return .pastDate
         }
 
         if isConfirmed {
             toggleExcludeDate(day)
+            return hasReadingDays(selectedPeriod) ? nil : .restDaysWithoutReadingDays
         } else {
+            let previousPeriod = selectedPeriod
+
             if let start = startDate, day < start {
                 startDate = day
             } else if let end = endDate, day > end {
@@ -127,6 +145,15 @@ final class CalendarCellModel {
             }
 
             updateExcludedDates()
+
+            if isRangeComplete() && !hasReadingDays(selectedPeriod) {
+                startDate = previousPeriod.startDate
+                endDate = previousPeriod.endDate
+                excludedDates = previousPeriod.excludedReadingDays
+                return .periodWithoutReadingDays
+            }
+
+            return nil
         }
     }
 
