@@ -289,6 +289,21 @@ struct BookCloudBackupConflictTests {
         #expect(phone.entry(book.id)?.modifiedAt == phone.now)
     }
 
+    @Test("이미 끝난 삭제가 대기 목록에 되살아나도 다른 기기가 다시 올린 책을 지우지 않는다")
+    func finishedDeletion_isNotSentAgain() async throws {
+        let (phone, pad) = try await makeDevices()
+        try await phone.repo.deleteBook(by: book.id)
+        await phone.sync()
+        pad.now += 10
+        try await pad.editReview(book.id, "패드")
+        await pad.sync()
+
+        phone.engine.enqueue(saving: [], deleting: [book.id])
+        await phone.engine.send()
+
+        #expect(try server.payload(of: book.id)?.review == "패드")
+    }
+
     @Test("로그아웃한 사이 다른 기기에서 지운 책은 다시 로그인하면 남고, 다시 올라간다")
     func remoteDeletionWhileSignedOut_restoresBook() async throws {
         let (phone, pad) = try await makeDevices()

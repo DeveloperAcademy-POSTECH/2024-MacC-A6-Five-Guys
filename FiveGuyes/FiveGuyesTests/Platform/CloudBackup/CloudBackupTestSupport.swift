@@ -135,6 +135,7 @@ final class FakeBackupEngine: BookBackupEngine {
         for (id, change) in changes {
             switch change {
             case .delete:
+                guard handler?.shouldDelete(id: id) == true else { continue }
                 server.delete(id)
                 deletedIDs.append(id)
             case .save:

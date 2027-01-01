@@ -446,6 +446,10 @@ extension BookCloudBackup: BookBackupEngineHandling {
         }
     }
 
+    func shouldDelete(id: UUID) -> Bool {
+        ledger.deletedIDs.contains(id)
+    }
+
     func recordToSave(id: UUID) -> BookBackupRecord? {
         guard let entry = ledger.entries[id], entry.needsUpload, !entry.isBlockedByNewerVersion,
               !ledger.deletedIDs.contains(id) else {

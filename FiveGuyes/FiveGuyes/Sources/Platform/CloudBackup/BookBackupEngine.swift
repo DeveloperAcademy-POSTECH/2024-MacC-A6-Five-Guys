@@ -59,4 +59,6 @@ protocol BookBackupEngineHandling: AnyObject {
     func handle(_ event: BookBackupEngineEvent)
     /// 보내기 직전에 부른다. nil이면 보낼 필요가 없어진 책이다.
     func recordToSave(id: UUID) -> BookBackupRecord?
+    /// 삭제를 보내기 직전에 부른다. 이미 끝난 삭제를 다시 보내면 다른 기기가 새로 올린 책을 지운다.
+    func shouldDelete(id: UUID) -> Bool
 }

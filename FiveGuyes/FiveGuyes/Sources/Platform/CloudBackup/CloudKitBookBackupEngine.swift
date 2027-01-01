@@ -264,10 +264,18 @@ extension CloudKitBookBackupEngine: CKSyncEngineDelegate {
         guard syncEngine === engine else { return nil }
 
         let scope = context.options.scope
-        let changes = syncEngine.state.pendingRecordZoneChanges.filter { scope.contains($0) }
+        let pendingChanges = syncEngine.state.pendingRecordZoneChanges.filter { scope.contains($0) }
+        let finishedDeletions = pendingChanges.filter(isFinishedDeletion)
+        syncEngine.state.remove(pendingRecordZoneChanges: finishedDeletions)
+        let changes = pendingChanges.filter { !finishedDeletions.contains($0) }
         return await CKSyncEngine.RecordZoneChangeBatch(pendingChanges: changes) { recordID in
             await self.recordToSave(recordID, syncEngine: syncEngine)
         }
+    }
+
+    private func isFinishedDeletion(_ change: CKSyncEngine.PendingRecordZoneChange) -> Bool {
+        guard case .deleteRecord(let recordID) = change, let bookID = UUID(uuidString: recordID.recordName) else { return false }
+        return handler?.shouldDelete(id: bookID) != true
     }
 
     private func recordToSave(_ recordID: CKRecord.ID, syncEngine: CKSyncEngine) -> CKRecord? {
