@@ -127,6 +127,46 @@ struct NotificationManagerTests {
         #expect(trigger.nextTriggerDate() == makeDate("2100-01-01"))
     }
 
+    @Test("오늘이 지낸 날로 붙잡힌 새벽에도 알림은 그날의 리마인드 시간과 그다음 날 00:00에 잡힌다")
+    func setupNotifications_whileTodayIsHeld_usesHeldDay() async throws {
+        let notificationCenter = UserNotificationCenterStub()
+        let heldDay = makeDate("2025-01-10")
+        let manager = NotificationManager(
+            notificationCenter: notificationCenter,
+            todayProvider: DefaultReadingDateProvider(
+                // 현지 10일 02:00. 새벽 4시 전이라 기기 날짜는 9일이다.
+                dayBoundaryPolicy: DayBoundaryStub(adjustedNowValue: heldDay.addingTimeInterval(-2 * 3600)),
+                latestDayStore: LatestReadingDayStoreSpy(latestDayKey: "2025-01-10")
+            ),
+            settingsStore: NotificationSettingsStoreStub(disabled: false, reminderHour: 8, reminderMinute: 0)
+        )
+        // 9일과 10일을 모두 읽지 않은 책
+        let sample = makeReadingBook(today: heldDay)
+        let book = FGUserBook(
+            id: sample.id,
+            bookMetaData: sample.bookMetaData,
+            userSettings: sample.userSettings,
+            readingProgress: FGReadingProgress(
+                dailyReadingRecords: [
+                    "2025-01-09": ReadingRecord(targetPages: 15, pagesRead: 0),
+                    "2025-01-10": ReadingRecord(targetPages: 30, pagesRead: 0)
+                ],
+                lastReadDate: nil,
+                lastReadPage: 0
+            ),
+            completionStatus: sample.completionStatus
+        )
+
+        await manager.setupNotifications(notificationType: .morning(readingBook: book))
+        await manager.setupNotifications(notificationType: .night(readingBook: book))
+
+        let components = notificationCenter.addedRequests.compactMap { ($0.trigger as? UNCalendarNotificationTrigger)?.dateComponents }
+        #expect(components == [
+            DateComponents(year: 2025, month: 1, day: 10, hour: 8, minute: 0),
+            DateComponents(year: 2025, month: 1, day: 11, hour: 0, minute: 0)
+        ])
+    }
+
     @Test(
         "authorizationStatus(C6)는 iOS 권한 상태를 앱의 3가지 상태로 바꾼다",
         arguments: [

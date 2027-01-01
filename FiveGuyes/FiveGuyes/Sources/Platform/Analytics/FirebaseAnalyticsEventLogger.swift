@@ -20,6 +20,7 @@ extension AnalyticsEvent {
         case .bookRegistered: "book_register"
         case .readingRecorded: "reading_record"
         case .bookCompleted: "book_complete"
+        case .todayHeld: "today_held"
         }
     }
 
@@ -40,6 +41,8 @@ extension AnalyticsEvent {
             ]
             parameters["isbn13"] = isbn13
             return parameters
+        case let .todayHeld(daysHeld):
+            return ["days_held": daysHeld]
         }
     }
 }

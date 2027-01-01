@@ -72,6 +72,70 @@ extension BookManagementUseCasesTests {
     }
 
     @MainActor
+    @Test("iCloud에서 오늘보다 하루 뒤의 기록이 들어와도 오늘은 기기 날짜이고, 다시 나눠도 읽은 기록은 그대로다", arguments: [
+        true, // 쓰던 기기에 다른 기기의 기록이 들어온다
+        false // 새로 설치한 기기가 홈을 처음 읽기 전에 복원한다
+    ])
+    func laterRecordFromCloud_keepsDeviceTodayAndRecords(hasBook: Bool) async throws {
+        let server = FakeBackupServer()
+        let book = createTestBook()
+        // 9일이 목표일인 책. 오늘이 10일로 바뀌면 목표 기간이 끝난 것으로 처리된다.
+        let endingBook = FGUserBook(
+            id: UUID(),
+            bookMetaData: book.bookMetaData,
+            userSettings: FGUserSetting(
+                startPage: 1,
+                targetEndPage: 300,
+                startDate: makeDate("2025-01-01"),
+                targetEndDate: makeDate("2025-01-09"),
+                excludedReadingDays: []
+            ),
+            readingProgress: book.readingProgress,
+            completionStatus: book.completionStatus
+        )
+        let otherDevice = try BackupTestDevice(server: server, books: [book, endingBook])
+        await otherDevice.sync()
+        let device = try BackupTestDevice(server: server)
+        if hasBook { await device.sync() }
+
+        let store = LatestReadingDayStoreSpy()
+        // 앱은 백업을 시작하기 전에 기기의 책으로 기준을 만든다.
+        store.seedOnce(from: try device.books())
+        let library = makeReadingLibraryUseCase(
+            repo: device.repo,
+            notificationScheduler: NotificationSchedulerSpy(),
+            todayProvider: DefaultReadingDateProvider(
+                dayBoundaryPolicy: DayBoundaryStub(adjustedNowValue: makeDate("2025-01-09")),
+                latestDayStore: store
+            )
+        )
+
+        // 동쪽 시간대의 다른 기기에서 10일에 읽었다. 이 기기의 오늘인 9일은 아직 읽지 않았다.
+        otherDevice.now += 1
+        _ = try await makeDailyReadingUseCase(
+            repo: otherDevice.repo,
+            notificationScheduler: NotificationSchedulerSpy(),
+            todayProvider: ReadingDateProviderStub(todayValue: makeDate("2025-01-10"))
+        ).recordReading(bookId: book.id, pagesRead: 80)
+        await otherDevice.sync()
+        await device.sync()
+        let received = try #require(try device.book(book.id)?.readingProgress)
+        let backedUp = try server.payload(of: book.id)?.dailyReadingRecords
+
+        #expect(try await library.fetchLibrarySnapshot().readingBooks.count == 2)
+        #expect(library.today() == makeDate("2025-01-09"))
+        try await library.rescheduleOnAppOpen(bookId: endingBook.id)
+        try await library.rescheduleOnAppOpen(bookId: book.id)
+        await device.sync()
+
+        let progress = try #require(try device.book(book.id)?.readingProgress)
+        #expect(progress.dailyReadingRecords != received.dailyReadingRecords) // 남은 분량을 실제로 다시 나눴다
+        #expect(progress.dailyReadingRecords.mapValues(\.pagesRead).filter { $0.value > 0 } == ["2025-01-10": 80])
+        #expect(progress.lastReadPage == 80)
+        #expect(try server.payload(of: book.id)?.dailyReadingRecords == backedUp)
+    }
+
+    @MainActor
     @Test("분량을 다시 나누려고 책을 읽은 직후 iCloud에서 새 기록이 와도 덮지 않는다")
     func reschedule_doesNotOverwriteRecordArrivingMeanwhile() async throws {
         let device = try BackupTestDevice(server: FakeBackupServer())

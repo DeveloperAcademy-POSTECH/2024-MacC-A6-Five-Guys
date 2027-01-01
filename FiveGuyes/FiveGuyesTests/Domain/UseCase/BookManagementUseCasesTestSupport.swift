@@ -189,6 +189,43 @@ final class AnalyticsEventLoggerSpy: AnalyticsEventLogging, @unchecked Sendable 
     }
 }
 
+/// 동기 메서드를 여러 실행 문맥에서 부르므로 잠금으로 값을 보호한다.
+final class LatestReadingDayStoreSpy: LatestReadingDayStoring, @unchecked Sendable {
+    private let lock = NSLock()
+    private var storedLatestDayKey: String?
+    private var storedHasSeededFromRecords: Bool
+    private var storedLoggedHeldMark: String?
+
+    init(latestDayKey: String? = nil, hasSeededFromRecords: Bool = false) {
+        storedLatestDayKey = latestDayKey
+        storedHasSeededFromRecords = hasSeededFromRecords
+    }
+
+    func latestDayKey() -> String? {
+        lock.withLock { storedLatestDayKey }
+    }
+
+    func saveLatestDayKey(_ key: String) {
+        lock.withLock { storedLatestDayKey = key }
+    }
+
+    func hasSeededFromRecords() -> Bool {
+        lock.withLock { storedHasSeededFromRecords }
+    }
+
+    func markSeededFromRecords() {
+        lock.withLock { storedHasSeededFromRecords = true }
+    }
+
+    func loggedHeldMark() -> String? {
+        lock.withLock { storedLoggedHeldMark }
+    }
+
+    func saveLoggedHeldMark(_ mark: String) {
+        lock.withLock { storedLoggedHeldMark = mark }
+    }
+}
+
 final class ReadingDateProviderSpy: ReadingDateProviding, @unchecked Sendable {
     var todayValue: Date
     private(set) var callCount = 0
@@ -221,4 +258,10 @@ struct ReadingTimeZoneProviderStub: ReadingTimeZoneProviding {
     func currentTimeZoneID() -> String {
         timeZoneID
     }
+}
+
+struct DayBoundaryStub: DayBoundaryProviding {
+    let adjustedNowValue: Date
+
+    func adjustedNow() -> Date { adjustedNowValue }
 }
