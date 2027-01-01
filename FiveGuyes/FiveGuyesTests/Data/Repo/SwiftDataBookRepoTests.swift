@@ -21,7 +21,7 @@ struct SwiftDataBookRepoTests {
     /// 테스트용 In-Memory ModelContainer 생성
     private func createInMemoryContainer() throws -> ModelContainer {
         let schema = Schema([UserBookSchemaV2.UserBookV2.self])
-        let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
+        let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         return try ModelContainer(for: schema, configurations: [config])
     }
 

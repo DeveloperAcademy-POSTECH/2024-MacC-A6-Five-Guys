@@ -22,6 +22,8 @@ struct MainHomeView: View {
     @State private var viewModel: MainHomeViewModel
     @State private var topSafeAreaInset: CGFloat = 0
     @State private var showReadingBookAlert = false
+    @State private var bookIDToDelete: UUID?
+    @State private var showCompletedBookAlert = false
     @State private var isHomeVisible = false
     @State private var homeHiddenCount = 0
 
@@ -45,6 +47,12 @@ struct MainHomeView: View {
             return readingBooks[selectedBookIndex]
         }
         return nil
+    }
+
+    /// 홈이 가려져 있거나 삭제를 확인하는 중에는 iCloud에서 받은 변경으로 목록을 바꾸지 않는다.
+    private var libraryRevisionToLoad: Int? {
+        guard isHomeVisible, !showReadingBookAlert, !showCompletedBookAlert else { return nil }
+        return viewModel.pendingLibraryRevision
     }
 
     private var homeState: HomeState {
@@ -95,9 +103,9 @@ struct MainHomeView: View {
                                     .alertFontStyle(.caption1),
                                 primaryButton: .cancel(Text("취소하기")),
                                 secondaryButton: .destructive(Text("삭제")) {
-                                    if let selectedBookIndex {
+                                    if let bookIDToDelete, let selectedBookIndex {
                                         Task {
-                                            await deleteBook(at: selectedBookIndex)
+                                            await deleteBook(id: bookIDToDelete, at: selectedBookIndex)
                                         }
                                     }
                                 }
@@ -126,6 +134,7 @@ struct MainHomeView: View {
                 .padding(.horizontal, 20)
 
                 CompletedBooksView(
+                    showCompletionAlert: $showCompletedBookAlert,
                     completedBooks: completedBooks,
                     onDeleteBook: { id in
                         await viewModel.deleteBook(id: id)
@@ -175,6 +184,15 @@ struct MainHomeView: View {
         // 쓸어넘기기는 경로가 바뀌기 전에 홈이 먼저 나타난다. 그때 읽은 값에는 화면을 벗어나며 저장한 결과가 없으므로 다시 읽는다.
         .task(id: navigationCoordinator.stepPopExitCount) {
             await initializeHomeData()
+        }
+        .task {
+            await viewModel.observeCloudBackup()
+        }
+        .task(id: libraryRevisionToLoad) {
+            guard libraryRevisionToLoad != nil else { return }
+            await navigationCoordinator.waitForStepPopExitAction()
+            await viewModel.refreshAfterCloudChange()
+            restoreBookSelection()
         }
     }
 
@@ -237,7 +255,7 @@ struct MainHomeView: View {
                 EmptyReadingBooksView(state: .hasCompleted)
                     .padding(.horizontal, 24)
             case .noCompletedNoReading:
-                EmptyReadingBooksView(state: .noCompleted)
+                EmptyReadingBooksView(state: viewModel.isRestoringFromCloud ? .restoring : .noCompleted)
                     .padding(.horizontal, 24)
             }
         }
@@ -260,7 +278,7 @@ struct MainHomeView: View {
         let opacity = isReadingBookAvailable ? 1 : 0.2
 
         return Button {
-            if isReadingBookAvailable {
+            if !readingBooks.isEmpty {
                 navigationCoordinator.push(
                     .totalCalendar(
                         books: readingBooks,
@@ -330,6 +348,8 @@ struct MainHomeView: View {
 
     private var DeleteReadingBookButton: some View {
         Button(role: .destructive) {
+            // 확인하는 동안 목록이 바뀌어도 고른 책을 지운다.
+            bookIDToDelete = selectedBook?.id
             showReadingBookAlert = true
         } label: {
             Label("삭제", systemImage: "trash")
@@ -347,11 +367,8 @@ struct MainHomeView: View {
     }
 
     @MainActor
-    private func deleteBook(at index: Int) async {
-        guard index < readingBooks.count else { return }
-
-        let bookToDelete = readingBooks[index]
-        let deleted = await viewModel.deleteBook(id: bookToDelete.id)
+    private func deleteBook(id: UUID, at index: Int) async {
+        let deleted = await viewModel.deleteBook(id: id)
         guard deleted else { return }
 
         if readingBooks.isEmpty {
@@ -407,6 +424,7 @@ struct MainHomeView: View {
         guard let overdueBooks = await viewModel.refreshAfterReturningToForeground(
             isHomeVisible: isHomeVisible
         ) else { return }
+        restoreBookSelection()
 
         // 이 작업은 `.task`와 달리 취소되지 않는다. 그 사이 홈이 가려졌거나 저장이 시작됐으면 `.task`가 다시 읽으므로 맡긴다.
         guard hiddenCount == homeHiddenCount,
@@ -415,6 +433,15 @@ struct MainHomeView: View {
 
         guard hiddenCount == homeHiddenCount else { return }
         await pushUnfinishReading(for: overdueBooks, exitCount: exitCount)
+    }
+
+    /// 목록이 바뀌어도 보고 있던 책을 계속 보여 준다. 그 책이 없어졌으면 첫 책을 보여 준다.
+    private func restoreBookSelection() {
+        if let index = readingBooks.firstIndex(where: { $0.id == activeBookID }) {
+            selectedBookIndex = index
+        } else {
+            initializeActiveBookID()
+        }
     }
 
     private func initializeActiveBookID() {

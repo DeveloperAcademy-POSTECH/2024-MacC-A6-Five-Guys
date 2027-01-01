@@ -19,7 +19,8 @@ extension PreviewSupport {
 
         return MainHomeViewModel(
             readingLibraryUseCase: previewUseCase,
-            homeNotificationUseCase: previewUseCase
+            homeNotificationUseCase: previewUseCase,
+            cloudBackupUseCase: CloudBackupUseCase(cloudBackup: UnsupportedCloudBackup())
         )
     }
 

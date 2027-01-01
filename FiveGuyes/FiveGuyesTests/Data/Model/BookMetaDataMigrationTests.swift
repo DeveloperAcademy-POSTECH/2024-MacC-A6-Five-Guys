@@ -48,7 +48,7 @@ struct BookMetaDataMigrationTests {
 
     private func writeLegacyStore(at storeURL: URL, bookID: UUID) throws {
         let legacySchema = Schema([LegacyUserBookSchema.UserBookV2.self])
-        let configuration = ModelConfiguration(schema: legacySchema, url: storeURL)
+        let configuration = ModelConfiguration(schema: legacySchema, url: storeURL, cloudKitDatabase: .none)
         let container = try ModelContainer(for: legacySchema, configurations: [configuration])
         container.mainContext.insert(
             LegacyUserBookSchema.UserBookV2(
@@ -85,7 +85,7 @@ struct BookMetaDataMigrationTests {
 
     private func openCurrentContainer(at storeURL: URL) throws -> ModelContainer {
         let currentSchema = Schema([UserBookSchemaV2.UserBookV2.self])
-        let configuration = ModelConfiguration(schema: currentSchema, url: storeURL)
+        let configuration = ModelConfiguration(schema: currentSchema, url: storeURL, cloudKitDatabase: .none)
         return try ModelContainer(for: currentSchema, configurations: [configuration])
     }
 

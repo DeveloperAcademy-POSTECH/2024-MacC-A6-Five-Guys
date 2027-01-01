@@ -9,7 +9,7 @@
 | 플랫폼 | iOS 17+, Swift (language mode 5) |
 | UI | SwiftUI, Observation(`@Observable`) |
 | 저장 | SwiftData, UserDefaults |
-| 외부 연동 | UserNotifications(로컬 알림), FGNetwork 패키지의 URLSession(도서 검색 출처는 `services/book-search/sources.md`), Firebase Analytics, AppTrackingTransparency |
+| 외부 연동 | UserNotifications(로컬 알림), CloudKit(iCloud 백업), FGNetwork 패키지의 URLSession(도서 검색 출처는 `services/book-search/sources.md`), Firebase Analytics, AppTrackingTransparency |
 | 테스트·품질 | Swift Testing, SwiftLint(`scripts/verify.sh`·CI) |
 
 ```text
@@ -155,10 +155,12 @@ func submit() async -> Destination?     // 화면 이동: 판단 결과만 반�
 
 - Foundation의 값 타입과 계산(`Date`, `Calendar`, `UUID` 등)만 쓴다. Foundation 외 프레임워크(`os` 포함)는 import하지 않는다.
 - 저장·네트워크·앱 환경 API(`UserDefaults`, `URLSession`, `FileManager`, `Bundle` 등)는 Repository나 Service로 요구한다. 이 API를 쓰는 구현은 Data·Platform에 둔다.
+- 책을 읽고 고쳐 저장하는 UseCase 메서드는 `@MainActor`로 둔다. `BookRepo`도 메인 액터에 있어 그 사이에 다른 저장이 끼어들지 못한다. 그러지 않으면 iCloud에서 막 받은 기록을 먼저 읽어 둔 값으로 덮을 수 있다. 앱을 열 때처럼 여러 책을 계산해 화면을 막는 작업은 메인 액터 밖에서 계산하고 `updateBook(_:ifUnchangedFrom:)`으로 저장한다.
 
 ### Platform
 
 - OS 기능과 외부 서비스에 연결하는 구현을 둔다. 외부 서비스 연동은 `Platform/<연동>/<출처>/`로 나누고, 출처가 주는 형식(날짜 문자열, 식별자 묶음 등)의 해석은 그 폴더 안에서 끝낸다. Domain 엔티티에는 해석된 값만 넘긴다.
+- iCloud 백업은 CloudKit을 부르는 `CloudKitBookBackupEngine`과 충돌·삭제 규칙을 정하는 `BookCloudBackup`으로 나눈다. CloudKit 타입은 엔진 파일 밖으로 내보내지 않는다. 책을 바꾸는 저장은 `BookRepo` 구현을 감싼 `BackupTrackingBookRepo`(Data)가 백업에 알리므로 UseCase는 백업을 모른다. ([ADR-0011](../../history/decisions/adr-0011-icloud-backup-with-cksyncengine.md))
 - 여러 연동이 함께 쓰는 공통 코드(HTTP 호출, API 키 읽기)는 아래 로컬 패키지에 둔다. Platform 안에 중복으로 만들지 않는다.
 
 ### Local Packages

@@ -45,6 +45,11 @@ struct CompletionCelebrationSummary: Equatable {
 
 protocol BookCompletionUsing: Sendable {
     func completeBook(id: UUID, review: String) async throws
+    /// 마지막 쪽까지 읽은 책을 완독으로 바꿉니다.
+    /// - Returns: 그 사이 받은 새 계획에 읽을 쪽이 남아 바꾸지 않았으면 false
+    func completeFinishedBook(id: UUID) async throws -> Bool
+    /// 목표일이 지난 책을 소감 없이 끝냅니다. 이미 완독했거나 목표일이 남았으면 바꾸지 않습니다.
+    func endOverdueBook(id: UUID) async throws
     func updateCompletionReview(id: UUID, review: String) async throws
     func completionCelebrationSummary(for book: FGUserBook) -> CompletionCelebrationSummary
 }
@@ -73,6 +78,14 @@ struct BookCompletionUseCase: BookCompletionUsing {
         )
     }
     
+    func completeFinishedBook(id: UUID) async throws -> Bool {
+        try await completeBookUseCase.executeIfFinished(id: id, completionDate: todayProvider.today())
+    }
+
+    func endOverdueBook(id: UUID) async throws {
+        try await completeBookUseCase.executeIfOverdue(id: id, today: todayProvider.today())
+    }
+
     func updateCompletionReview(id: UUID, review: String) async throws {
         try await updateCompletionReviewUseCase.execute(id: id, review: review)
     }
@@ -87,12 +100,32 @@ struct CompleteBookUseCase {
     let notificationScheduler: any ReadingNotificationScheduling
     let analyticsLogger: any AnalyticsEventLogging
     
+    @MainActor
+    func executeIfOverdue(id: UUID, today: Date) async throws {
+        let book = try await repo.fetchBook(by: id)
+        guard !book.completionStatus.isCompleted,
+              today.readingDateKey > book.userSettings.targetEndDateKey else { return }
+
+        try await execute(id: id, completionDate: today, review: "")
+    }
+
+    @MainActor
+    func executeIfFinished(id: UUID, completionDate: Date) async throws -> Bool {
+        let book = try await repo.fetchBook(by: id)
+        guard book.readingProgress.lastReadPage >= book.userSettings.targetEndPage else { return false }
+
+        try await execute(id: id, completionDate: completionDate, review: "")
+        return true
+    }
+
+    @MainActor
     func execute(id: UUID, completionDate: Date, review: String) async throws {
         let currentBook = try await repo.fetchBook(by: id)
         
         let updatedStatus = FGCompletionStatus(
             isCompleted: true,
-            reviewAfterCompletion: review
+            // 소감 없이 끝내도 다른 기기에서 받은 소감은 지우지 않는다.
+            reviewAfterCompletion: review.isEmpty ? currentBook.completionStatus.reviewAfterCompletion : review
         )
         
         let adjustedStartDate = min(currentBook.userSettings.startDate, completionDate)
@@ -130,6 +163,7 @@ struct CompleteBookUseCase {
 struct UpdateCompletionReviewUseCase {
     let repo: BookRepo
     
+    @MainActor
     func execute(id: UUID, review: String) async throws {
         let currentBook = try await repo.fetchBook(by: id)
         

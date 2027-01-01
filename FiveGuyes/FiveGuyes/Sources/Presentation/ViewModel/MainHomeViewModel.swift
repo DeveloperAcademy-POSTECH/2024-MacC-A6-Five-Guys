@@ -13,27 +13,61 @@ import Observation
 final class MainHomeViewModel {
     private(set) var readingBooks: [FGUserBook] = []
     private(set) var completedBooks: [FGUserBook] = []
+    private(set) var isRestoringFromCloud = false
+
+    /// iCloud에서 받은 변경이 아직 홈에 보이지 않으면 그 변경의 번호, 아니면 nil.
+    var pendingLibraryRevision: Int? {
+        latestLibraryRevision == loadedLibraryRevision ? nil : latestLibraryRevision
+    }
+
+    private var latestLibraryRevision = 0
+    private var loadedLibraryRevision = 0
 
     private let readingLibraryUseCase: any ReadingLibraryUsing
     private let homeNotificationUseCase: any HomeNotificationUsing
+    private let cloudBackupUseCase: any CloudBackupUsing
 
     /// 앱이 백그라운드에 다녀왔는지. 그 사이 날짜가 바뀌었을 수 있어 돌아오면 홈을 다시 읽는다.
     @ObservationIgnored private var hasEnteredBackground = false
 
     init(
         readingLibraryUseCase: any ReadingLibraryUsing,
-        homeNotificationUseCase: any HomeNotificationUsing
+        homeNotificationUseCase: any HomeNotificationUsing,
+        cloudBackupUseCase: any CloudBackupUsing
     ) {
         self.readingLibraryUseCase = readingLibraryUseCase
         self.homeNotificationUseCase = homeNotificationUseCase
+        self.cloudBackupUseCase = cloudBackupUseCase
+    }
+
+    func observeCloudBackup() async {
+        for await status in cloudBackupUseCase.statusUpdates() {
+            isRestoringFromCloud = status.isRestoring
+            latestLibraryRevision = status.libraryRevision
+        }
+    }
+
+    /// 다른 화면이 열리지 않도록 목표일이 지난 책은 돌려주지 않는다. 그 안내는 다음에 홈이 나타날 때 뜬다.
+    func refreshAfterCloudChange() async {
+        // 반영했다고 적으면 홈이 이 작업을 취소하므로, 다시 나눈 분량까지 읽은 뒤에 적는다.
+        await loadBooks(marksRevisionLoaded: false)
+        _ = await rescheduleOnAppOpen()
+        if readingBooks.isEmpty { await loadBooks() }
     }
 
     func loadBooks() async {
+        await loadBooks(marksRevisionLoaded: true)
+    }
+
+    private func loadBooks(marksRevisionLoaded: Bool) async {
+        // 읽는 동안 새 변경이 오면 다시 읽도록, 읽기 전의 번호를 적는다.
+        let libraryRevision = cloudBackupUseCase.status.libraryRevision
         do {
             let bookLists = try await readingLibraryUseCase.fetchLibrarySnapshot()
             // 취소된 조회가 늦게 끝나면 새로 읽은 목록을 덮어쓰므로 버린다.
             guard !Task.isCancelled else { return }
 
+            if marksRevisionLoaded { self.loadedLibraryRevision = libraryRevision }
             self.readingBooks = bookLists.readingBooks
             self.completedBooks = bookLists.completedBooks
         } catch {

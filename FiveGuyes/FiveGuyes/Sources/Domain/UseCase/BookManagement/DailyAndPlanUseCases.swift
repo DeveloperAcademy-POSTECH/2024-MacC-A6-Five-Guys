@@ -8,7 +8,8 @@
 import Foundation
 
 protocol DailyReadingUsing: Sendable {
-    func recordReading(bookId: UUID, pagesRead: Int) async throws -> RecordReadingResult
+    /// - Parameter shownBook: 사용자가 보고 입력한 책. 저장된 진도나 완독 여부가 이와 다르면 저장하지 않습니다.
+    func recordReading(bookId: UUID, pagesRead: Int, shownBook: FGUserBook?) async throws -> RecordReadingResult
     func today() -> Date
 }
 
@@ -31,12 +32,17 @@ struct DailyReadingUseCase: DailyReadingUsing {
         self.todayProvider = todayProvider
     }
 
-    func recordReading(bookId: UUID, pagesRead: Int) async throws -> RecordReadingResult {
+    func recordReading(
+        bookId: UUID,
+        pagesRead: Int,
+        shownBook: FGUserBook? = nil
+    ) async throws -> RecordReadingResult {
         let readDate = todayProvider.today()
         return try await recordReadingUseCase.execute(
             bookId: bookId,
             pagesRead: pagesRead,
-            readDate: readDate
+            readDate: readDate,
+            shownBook: shownBook
         )
     }
 
@@ -89,8 +95,17 @@ struct RecordReadingUseCase {
     let timeZoneProvider: any ReadingTimeZoneProviding
     let analyticsLogger: any AnalyticsEventLogging
 
-    func execute(bookId: UUID, pagesRead: Int, readDate: Date) async throws -> RecordReadingResult {
+    @MainActor
+    func execute(
+        bookId: UUID,
+        pagesRead: Int,
+        readDate: Date,
+        shownBook: FGUserBook?
+    ) async throws -> RecordReadingResult {
         let currentBook = try await repo.fetchBook(by: bookId)
+        if let shownBook, !hasSameReading(shownBook, currentBook) {
+            return .changedSinceShown
+        }
         let activeTimeZoneID = timeZoneProvider.currentTimeZoneID()
 
         if pagesRead > currentBook.userSettings.targetEndPage {
@@ -145,6 +160,16 @@ struct RecordReadingUseCase {
         return .recorded(updatedBook: updatedBook)
     }
 
+    /// 자동 재분배로 바뀌는 목표 쪽수는 보지 않습니다.
+    private func hasSameReading(_ lhs: FGUserBook, _ rhs: FGUserBook) -> Bool {
+        func pagesRead(_ book: FGUserBook) -> [String: Int] {
+            book.readingProgress.dailyReadingRecords.mapValues(\.pagesRead).filter { $0.value > 0 }
+        }
+        return lhs.readingProgress.lastReadPage == rhs.readingProgress.lastReadPage
+            && pagesRead(lhs) == pagesRead(rhs)
+            && lhs.completionStatus.isCompleted == rhs.completionStatus.isCompleted
+    }
+
     private func logReadingRecorded(previousBook: FGUserBook, pagesRead: Int) {
         let progress = previousBook.readingProgress
         // 첫 기록이면 시작 쪽 바로 앞까지 읽은 것으로 본다.
@@ -156,6 +181,7 @@ struct RecordReadingUseCase {
         analyticsLogger.log(.readingRecorded(pagesAdvanced: max(pagesAdvanced, 0)))
     }
 
+    @MainActor
     private func handleDateExtension(
         book: FGUserBook,
         pagesRead: Int,
@@ -203,6 +229,7 @@ struct UpdateReadingPlanUseCase {
     let timeZoneProvider: any ReadingTimeZoneProviding
 
     /// - Throws: 마지막 쪽을 이미 읽은 쪽 이하로 바꾸면 `ScheduleCalculationError.invalidPageRange`
+    @MainActor
     func execute(bookId: UUID, change: ReadingPlanChange, today: Date) async throws {
         let currentBook = try await repo.fetchBook(by: bookId)
 
@@ -236,6 +263,7 @@ struct UpdateReadingPlanUseCase {
     }
 }
 
+@MainActor
 private func persistUpdatedBookAndRefreshNotifications(
     _ updatedBook: FGUserBook,
     repo: BookRepo,

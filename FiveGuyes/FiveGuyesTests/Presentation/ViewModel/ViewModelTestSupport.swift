@@ -155,6 +155,7 @@ final class ReadingLibraryUseCaseStub: ReadingLibraryUsing {
     var deleteBookCallCount = 0
     var rescheduleOnAppOpenCallCount = 0
     var rescheduledBookIDs: [UUID] = []
+    var onReschedule: () -> Void = {}
 
     init(
         readingBooks: [FGUserBook] = [.dummy],
@@ -183,6 +184,7 @@ final class ReadingLibraryUseCaseStub: ReadingLibraryUsing {
     func rescheduleOnAppOpen(bookId: UUID) async throws {
         rescheduleOnAppOpenCallCount += 1
         rescheduledBookIDs.append(bookId)
+        onReschedule()
         if let rescheduleOnAppOpenError { throw rescheduleOnAppOpenError }
     }
 
@@ -218,13 +220,15 @@ final class DailyReadingUseCaseStub: DailyReadingUsing {
     var todayValue: Date = .distantPast
 
     var recordReadingCallCount = 0
+    var shownBooks: [FGUserBook?] = []
 
     init(book: FGUserBook = .dummy) {
         self.recordReadingResult = .recorded(updatedBook: book)
     }
 
-    func recordReading(bookId: UUID, pagesRead: Int) async throws -> RecordReadingResult {
+    func recordReading(bookId: UUID, pagesRead: Int, shownBook: FGUserBook?) async throws -> RecordReadingResult {
         recordReadingCallCount += 1
+        shownBooks.append(shownBook)
         if let onRecordReadingStart {
             await onRecordReadingStart()
         }
@@ -246,6 +250,7 @@ final class DailyReadingUseCaseStub: DailyReadingUsing {
 @MainActor
 final class BookCompletionUseCaseStub: BookCompletionUsing {
     var completeBookError: Error?
+    var completeFinishedBookResult = true
     var updateCompletionReviewError: Error?
     var completeBookDelayNanoseconds: UInt64 = 0
     var updateCompletionReviewDelayNanoseconds: UInt64 = 0
@@ -271,6 +276,15 @@ final class BookCompletionUseCaseStub: BookCompletionUsing {
             try? await Task.sleep(nanoseconds: completeBookDelayNanoseconds)
         }
         if let completeBookError { throw completeBookError }
+    }
+
+    func completeFinishedBook(id: UUID) async throws -> Bool {
+        try await completeBook(id: id, review: "")
+        return completeFinishedBookResult
+    }
+
+    func endOverdueBook(id: UUID) async throws {
+        try await completeBook(id: id, review: "")
     }
 
     func updateCompletionReview(id: UUID, review: String) async throws {
@@ -478,4 +492,23 @@ final class NotificationSettingsStoreStub: NotificationSettingsStoring, @uncheck
     func fetchNotificationReminderTime() -> (hour: Int, minute: Int) {
         (storedReminderHour, storedReminderMinute)
     }
+}
+
+/// `statusUpdates()`는 지금 상태를 한 번 내보내고 끝난다.
+@MainActor
+final class CloudBackupUseCaseStub: CloudBackupUsing {
+    var status = CloudBackupStatus.unsupported
+
+    func statusUpdates() -> AsyncStream<CloudBackupStatus> {
+        AsyncStream { continuation in
+            continuation.yield(status)
+            continuation.finish()
+        }
+    }
+
+    func setEnabled(_ isEnabled: Bool) {
+        status.isEnabled = isEnabled
+    }
+
+    func refresh() async {}
 }
