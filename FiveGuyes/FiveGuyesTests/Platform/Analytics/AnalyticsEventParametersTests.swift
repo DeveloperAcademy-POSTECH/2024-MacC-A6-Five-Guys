@@ -47,4 +47,12 @@ struct AnalyticsEventParametersTests {
         #expect(event.parameters["planned_pages"] as? Int == 300)
         #expect(event.parameters["reading_days"] as? Int == 5)
     }
+
+    @Test("붙잡힌 오늘")
+    func todayHeld() {
+        let event = AnalyticsEvent.todayHeld(daysHeld: 1)
+
+        #expect(event.name == "today_held")
+        #expect(event.parameters as? [String: Int] == ["days_held": 1])
+    }
 }
