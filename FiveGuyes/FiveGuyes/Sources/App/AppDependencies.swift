@@ -31,22 +31,14 @@ final class AppDependencies {
     let bookSearchUseCase: any BookSearchUsing
 
     init(modelContainer: ModelContainer) {
-        let migrationCompletionKey = Self.makeMigrationCompletionKey()
-        let migrationLogger = SystemMigrationDiagnosticLogger()
-        let repo = SwiftDataBookRepo(
-            modelContainer: modelContainer,
-            migrationUserDefaults: .standard,
-            migrationCompletionKey: migrationCompletionKey,
-            migrationLogger: migrationLogger
-        )
+        let repo = Self.makeSwiftDataRepo(modelContainer: modelContainer)
 
-        Self.prewarmMigration(
-            repo: repo,
-            migrationLogger: migrationLogger,
-            migrationCompletionKey: migrationCompletionKey
+        let analyticsLogger = FirebaseAnalyticsEventLogger()
+        let latestReadingDayStore = UserDefaultsLatestReadingDayStore()
+        let readingDateProvider = DefaultReadingDateProvider(
+            latestDayStore: latestReadingDayStore,
+            analyticsLogger: analyticsLogger
         )
-
-        let readingDateProvider = DefaultReadingDateProvider()
         let readingTimeZoneProvider = SystemReadingTimeZoneProvider()
         let notiSettingsStore = UserDefaultsNotificationSettingsStore()
         let systemSettingsOpener = SystemSettingsManager()
@@ -62,7 +54,6 @@ final class AppDependencies {
         let homeNotificationUseCase = HomeNotificationUseCase(
             notificationScheduler: notificationService
         )
-        let analyticsLogger = FirebaseAnalyticsEventLogger()
         let scheduleCalculator = ReadingScheduleCalculator()
         let readingGoalMetricsUseCase = ReadingGoalMetricsUseCase()
 
@@ -109,7 +100,8 @@ final class AppDependencies {
             fetchCompletedBooksUseCase: fetchCompletedBooksUseCase,
             deleteBookUseCase: deleteBookUseCase,
             rescheduleOnAppOpenUseCase: rescheduleOnAppOpenUseCase,
-            todayProvider: readingDateProvider
+            todayProvider: readingDateProvider,
+            latestDayStore: latestReadingDayStore
         )
         self.homeNotificationUseCase = homeNotificationUseCase
         self.dailyReadingUseCase = DailyReadingUseCase(
@@ -135,6 +127,25 @@ final class AppDependencies {
         self.notiSettingsStore = notiSettingsStore
         self.systemSettingsOpener = systemSettingsOpener
         self.bookSearchUseCase = Self.makeBookSearchUseCase()
+    }
+
+    private static func makeSwiftDataRepo(modelContainer: ModelContainer) -> SwiftDataBookRepo {
+        let migrationCompletionKey = Self.makeMigrationCompletionKey()
+        let migrationLogger = SystemMigrationDiagnosticLogger()
+        let repo = SwiftDataBookRepo(
+            modelContainer: modelContainer,
+            migrationUserDefaults: .standard,
+            migrationCompletionKey: migrationCompletionKey,
+            migrationLogger: migrationLogger
+        )
+
+        Self.prewarmMigration(
+            repo: repo,
+            migrationLogger: migrationLogger,
+            migrationCompletionKey: migrationCompletionKey
+        )
+
+        return repo
     }
 
     private static func makeBookSearchUseCase() -> any BookSearchUsing {

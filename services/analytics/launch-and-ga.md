@@ -37,6 +37,17 @@
 - 책은 `isbn13`으로만 구분한다. ISBN이 없는 책이면 이 매개변수를 넣지 않는다. 책 제목, 저자, 검색어, 소감은 보내지 않는다.
 - 매개변수를 GA 보고서에서 보려면 GA 관리 화면의 맞춤 정의에 등록해야 한다. 이벤트 횟수는 등록하지 않아도 보인다.
 
+### 관찰 이벤트
+
+사용자가 한 행동이 아니라 앱이 만난 상황을 센다. 드문 상황이 실제로 얼마나 생기는지 보려는 것이다.
+
+| 이벤트 | 남기는 때 | 매개변수 |
+|---|---|---|
+| `today_held` | 기기 날짜가 앱이 이미 지낸 날보다 앞으로 돌아가, 오늘을 그 지낸 날로 붙잡았다([ADR-0012](../../history/decisions/adr-0012-today-never-goes-back.md)). 기기 날짜와 붙잡은 날의 짝이 같으면 한 번만 남긴다 | `days_held` 돌아간 날수(1 또는 2) |
+
+- `today_held`는 `DefaultReadingDateProvider`가 남긴다. 시간대 이름, 위치, 책 정보는 보내지 않는다.
+- 서쪽으로 시간대를 옮겼거나 기기 날짜를 하루 이틀 앞으로 돌렸다 되돌린 경우에 남는다. 사흘 넘게 돌아가면 붙잡지 않으므로 남지 않는다.
+
 ### 화면 조회
 
 `Platform/Analytics/Tracking.swift`의 화면 이름을 `screen_view`로 남긴다. Firebase의 자동 화면 보고는 `Info.plist`의 `FirebaseAutomaticScreenReportingEnabled`로 껐다.

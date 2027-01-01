@@ -60,7 +60,8 @@ struct BookManagementUseCasesTests {
         repo: BookRepo,
         notificationScheduler: any ReadingNotificationScheduling,
         todayProvider: any ReadingDateProviding = ReadingDateProviderStub(todayValue: .distantPast),
-        timeZoneProvider: any ReadingTimeZoneProviding = ReadingTimeZoneProviderStub()
+        timeZoneProvider: any ReadingTimeZoneProviding = ReadingTimeZoneProviderStub(),
+        latestDayStore: (any LatestReadingDayStoring)? = nil
     ) -> ReadingLibraryUseCase {
         ReadingLibraryUseCase(
             fetchReadingBooksUseCase: FetchReadingBooksUseCase(repo: repo),
@@ -74,7 +75,8 @@ struct BookManagementUseCasesTests {
                 scheduleCalculator: ReadingScheduleCalculator(),
                 timeZoneProvider: timeZoneProvider
             ),
-            todayProvider: todayProvider
+            todayProvider: todayProvider,
+            latestDayStore: latestDayStore
         )
     }
 
@@ -186,6 +188,33 @@ final class AnalyticsEventLoggerSpy: AnalyticsEventLogging, @unchecked Sendable 
 
     func log(_ event: AnalyticsEvent) {
         lock.withLock { loggedEvents.append(event) }
+    }
+}
+
+/// 동기 메서드를 여러 실행 문맥에서 부르므로 잠금으로 값을 보호한다.
+final class LatestReadingDayStoreSpy: LatestReadingDayStoring, @unchecked Sendable {
+    private let lock = NSLock()
+    private var storedLatestDayKey: String?
+    private var storedLoggedHeldMark: String?
+
+    init(latestDayKey: String? = nil) {
+        storedLatestDayKey = latestDayKey
+    }
+
+    func latestDayKey() -> String? {
+        lock.withLock { storedLatestDayKey }
+    }
+
+    func saveLatestDayKey(_ key: String) {
+        lock.withLock { storedLatestDayKey = key }
+    }
+
+    func loggedHeldMark() -> String? {
+        lock.withLock { storedLoggedHeldMark }
+    }
+
+    func saveLoggedHeldMark(_ mark: String) {
+        lock.withLock { storedLoggedHeldMark = mark }
     }
 }
 

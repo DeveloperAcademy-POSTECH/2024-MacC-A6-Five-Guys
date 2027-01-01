@@ -1,0 +1,184 @@
+//
+//  ReadingDateProviderTests.swift
+//  FiveGuyesTests
+//
+//  Created by zaehorang on 1/1/27.
+//
+
+@testable import FiveGuyes
+import Foundation
+import Testing
+
+@Suite("오늘은 앱이 이미 지낸 날보다 앞으로 돌아가지 않는다")
+struct ReadingDateProviderTests {
+    private let seoul = Self.calendar("Asia/Seoul")
+    private let honolulu = Self.calendar("Pacific/Honolulu")
+    private let sydney = Self.calendar("Australia/Sydney")
+    private let losAngeles = Self.calendar("America/Los_Angeles")
+
+    @Test("저장소가 없으면 기기 시간으로 계산한 날짜를 그대로 쓴다")
+    func todayWithoutStoreIsDeviceDay() {
+        let now = Self.instant("2027-01-10T01:00:00Z")
+        let provider = DefaultReadingDateProvider(
+            dayBoundaryPolicy: FixedDayBoundary(now: now, calendar: seoul),
+            calendar: seoul
+        )
+
+        #expect(provider.today() == FixedDayBoundary(now: now, calendar: seoul).adjustedNow())
+    }
+
+    @Test("서울에서 10일을 지내고 호놀룰루로 가면 현지가 9일이어도 오늘은 10일이다")
+    func todayIsHeldAfterMovingWest() {
+        let store = LatestReadingDayStoreSpy()
+        let logger = AnalyticsEventLoggerSpy()
+        // 서울 1월 10일 10:00
+        let seoulProvider = makeProvider(now: "2027-01-10T01:00:00Z", calendar: seoul, store: store, logger: logger)
+        #expect(key(seoulProvider.today(), seoul) == "2027-01-10")
+
+        // 아홉 시간 뒤 호놀룰루는 1월 10일 00:00. 새벽 4시 전이라 기기 날짜는 9일이다.
+        let honoluluProvider = makeProvider(now: "2027-01-10T10:00:00Z", calendar: honolulu, store: store, logger: logger)
+        let today = honoluluProvider.today()
+
+        #expect(key(today, honolulu) == "2027-01-10")
+        #expect(store.latestDayKey() == "2027-01-10")
+        #expect(logger.events == [.todayHeld(daysHeld: 1)])
+    }
+
+    @Test("붙잡힌 오늘을 여러 번 물어도 분석 이벤트는 상황마다 한 번만 남는다")
+    func heldTodayIsLoggedOncePerSituation() {
+        let store = LatestReadingDayStoreSpy(latestDayKey: "2027-01-10")
+        let logger = AnalyticsEventLoggerSpy()
+        let provider = makeProvider(now: "2027-01-10T10:00:00Z", calendar: honolulu, store: store, logger: logger)
+
+        _ = provider.today()
+        _ = provider.today()
+        _ = makeProvider(now: "2027-01-10T12:00:00Z", calendar: honolulu, store: store, logger: logger).today()
+
+        #expect(logger.events == [.todayHeld(daysHeld: 1)])
+    }
+
+    @Test("현지 날짜가 붙잡은 날을 따라잡으면 다시 기기 날짜로 간다")
+    func todayFollowsDeviceOnceItCatchesUp() {
+        let store = LatestReadingDayStoreSpy(latestDayKey: "2027-01-10")
+        let logger = AnalyticsEventLoggerSpy()
+
+        // 호놀룰루 1월 10일 09:00
+        let sameDay = makeProvider(now: "2027-01-10T19:00:00Z", calendar: honolulu, store: store, logger: logger)
+        #expect(key(sameDay.today(), honolulu) == "2027-01-10")
+        // 호놀룰루 1월 11일 09:00
+        let nextDay = makeProvider(now: "2027-01-11T19:00:00Z", calendar: honolulu, store: store, logger: logger)
+        #expect(key(nextDay.today(), honolulu) == "2027-01-11")
+
+        #expect(store.latestDayKey() == "2027-01-11")
+        #expect(logger.events.isEmpty)
+    }
+
+    @Test("시드니에서 로스앤젤레스로 가 이틀이 돌아가도 붙잡는다")
+    func todayIsHeldForTwoDays() {
+        let store = LatestReadingDayStoreSpy()
+        let logger = AnalyticsEventLoggerSpy()
+        // 시드니 1월 11일 05:00
+        let sydneyProvider = makeProvider(now: "2027-01-10T18:00:00Z", calendar: sydney, store: store, logger: logger)
+        #expect(key(sydneyProvider.today(), sydney) == "2027-01-11")
+
+        // 같은 순간 로스앤젤레스는 1월 10일 10:00이다. 하루가 돌아간다.
+        let oneDayBack = makeProvider(now: "2027-01-10T18:00:00Z", calendar: losAngeles, store: store, logger: logger)
+        #expect(key(oneDayBack.today(), losAngeles) == "2027-01-11")
+
+        // 저장된 날이 기기 날짜보다 이틀 뒤여도 붙잡는다.
+        let twoDaysStore = LatestReadingDayStoreSpy(latestDayKey: "2027-01-12")
+        let twoDaysBack = makeProvider(now: "2027-01-10T18:00:00Z", calendar: losAngeles, store: twoDaysStore, logger: logger)
+        #expect(key(twoDaysBack.today(), losAngeles) == "2027-01-12")
+
+        #expect(logger.events == [.todayHeld(daysHeld: 1), .todayHeld(daysHeld: 2)])
+    }
+
+    @Test("사흘 넘게 돌아가면 기기 날짜를 고친 것으로 보고 기기 날짜를 따른다")
+    func todayIsNotHeldBeyondLimit() {
+        let store = LatestReadingDayStoreSpy(latestDayKey: "2027-01-13")
+        let logger = AnalyticsEventLoggerSpy()
+        let provider = makeProvider(now: "2027-01-10T01:00:00Z", calendar: seoul, store: store, logger: logger)
+
+        #expect(key(provider.today(), seoul) == "2027-01-10")
+        #expect(store.latestDayKey() == "2027-01-10")
+        #expect(logger.events.isEmpty)
+    }
+
+    @Test("동쪽으로 가 날짜가 앞으로 가면 기기 날짜를 따른다")
+    func todayMovesForwardWhenMovingEast() {
+        let store = LatestReadingDayStoreSpy()
+        let logger = AnalyticsEventLoggerSpy()
+        // 호놀룰루 1월 9일 20:00
+        let honoluluProvider = makeProvider(now: "2027-01-10T06:00:00Z", calendar: honolulu, store: store, logger: logger)
+        #expect(key(honoluluProvider.today(), honolulu) == "2027-01-09")
+
+        // 같은 순간 서울은 1월 10일 15:00
+        let seoulProvider = makeProvider(now: "2027-01-10T06:00:00Z", calendar: seoul, store: store, logger: logger)
+        #expect(key(seoulProvider.today(), seoul) == "2027-01-10")
+        #expect(logger.events.isEmpty)
+    }
+
+    @Test("저장된 값을 날짜로 읽을 수 없으면 기기 날짜를 따르고 값을 바로잡는다")
+    func unreadableStoredDayIsReplaced() {
+        let store = LatestReadingDayStoreSpy(latestDayKey: "٢٠٢٧-٠١-١١")
+        let provider = makeProvider(now: "2027-01-10T01:00:00Z", calendar: seoul, store: store, logger: AnalyticsEventLoggerSpy())
+
+        #expect(key(provider.today(), seoul) == "2027-01-10")
+        #expect(store.latestDayKey() == "2027-01-10")
+    }
+
+    @Test("새벽 4시 전에는 전날을 오늘로 보고, 그날을 지낸 날로 기억한다")
+    func dayBoundaryAppliesBeforeRemembering() {
+        let store = LatestReadingDayStoreSpy()
+        // 서울 1월 10일 03:59
+        let provider = makeProvider(now: "2027-01-09T18:59:00Z", calendar: seoul, store: store, logger: AnalyticsEventLoggerSpy())
+
+        #expect(key(provider.today(), seoul) == "2027-01-09")
+        #expect(store.latestDayKey() == "2027-01-09")
+    }
+
+    // MARK: - Helpers
+
+    private func makeProvider(
+        now: String,
+        calendar: Calendar,
+        store: LatestReadingDayStoreSpy,
+        logger: AnalyticsEventLoggerSpy
+    ) -> DefaultReadingDateProvider {
+        DefaultReadingDateProvider(
+            dayBoundaryPolicy: FixedDayBoundary(now: Self.instant(now), calendar: calendar),
+            latestDayStore: store,
+            analyticsLogger: logger,
+            calendar: calendar
+        )
+    }
+
+    private func key(_ date: Date, _ calendar: Calendar) -> String {
+        ReadingDateKey(date: date, calendar: calendar).rawValue
+    }
+
+    private static func calendar(_ timeZoneID: String) -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        guard let timeZone = TimeZone(identifier: timeZoneID) else {
+            fatalError("Invalid time zone: \(timeZoneID)")
+        }
+        calendar.timeZone = timeZone
+        return calendar
+    }
+
+    private static func instant(_ iso8601: String) -> Date {
+        guard let date = ISO8601DateFormatter().date(from: iso8601) else {
+            fatalError("Invalid instant: \(iso8601)")
+        }
+        return date
+    }
+}
+
+private struct FixedDayBoundary: DayBoundaryProviding {
+    let now: Date
+    let calendar: Calendar
+
+    func adjustedNow() -> Date {
+        DefaultDayBoundaryPolicy(calendar: calendar).adjustedDate(from: now)
+    }
+}

@@ -29,24 +29,28 @@ struct ReadingLibraryUseCase: ReadingLibraryUsing {
     private let deleteBookUseCase: DeleteBookUseCase
     private let rescheduleOnAppOpenUseCase: RescheduleOnAppOpenUseCase
     private let todayProvider: any ReadingDateProviding
+    private let latestDayStore: (any LatestReadingDayStoring)?
 
     init(
         fetchReadingBooksUseCase: FetchReadingBooksUseCase,
         fetchCompletedBooksUseCase: FetchCompletedBooksUseCase,
         deleteBookUseCase: DeleteBookUseCase,
         rescheduleOnAppOpenUseCase: RescheduleOnAppOpenUseCase,
-        todayProvider: any ReadingDateProviding
+        todayProvider: any ReadingDateProviding,
+        latestDayStore: (any LatestReadingDayStoring)? = nil
     ) {
         self.fetchReadingBooksUseCase = fetchReadingBooksUseCase
         self.fetchCompletedBooksUseCase = fetchCompletedBooksUseCase
         self.deleteBookUseCase = deleteBookUseCase
         self.rescheduleOnAppOpenUseCase = rescheduleOnAppOpenUseCase
         self.todayProvider = todayProvider
+        self.latestDayStore = latestDayStore
     }
 
     func fetchLibrarySnapshot() async throws -> ReadingLibrarySnapshot {
         let readingBooks = try await fetchReadingBooksUseCase.execute()
         let completedBooks = try await fetchCompletedBooksUseCase.execute()
+        noteLatestReadDay(in: readingBooks)
 
         return ReadingLibrarySnapshot(
             readingBooks: readingBooks,
@@ -56,6 +60,19 @@ struct ReadingLibraryUseCase: ReadingLibraryUsing {
 
     func deleteBook(id: UUID) async throws {
         try await deleteBookUseCase.execute(id: id)
+    }
+
+    /// 이 규칙이 없던 버전에서 남긴 기록도 "이미 지낸 날"로 센다. 읽은 쪽이 있는 날만 본다.
+    private func noteLatestReadDay(in books: [FGUserBook]) {
+        guard let latestDayStore else { return }
+        let latestReadKey = books
+            .flatMap { $0.readingProgress.dailyReadingRecords }
+            .filter { $0.value.pagesRead > 0 }
+            .compactMap { ReadingDateKey(parsing: $0.key) }
+            .max()
+        if let latestReadKey {
+            latestDayStore.noteDay(latestReadKey)
+        }
     }
 
     func rescheduleOnAppOpen(bookId: UUID) async throws {
