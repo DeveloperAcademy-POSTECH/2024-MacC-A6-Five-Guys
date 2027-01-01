@@ -235,7 +235,7 @@ final class FakeBackgroundTime: BackgroundTimeProviding {
     }
 
     func waitUntilReturned() async {
-        while isHeld { await Task.yield() }
+        while isHeld, !Task.isCancelled { await Task.yield() }
     }
 }
 

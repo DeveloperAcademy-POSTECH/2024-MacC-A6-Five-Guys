@@ -203,6 +203,35 @@ struct BookCloudBackupBackgroundTests {
         #expect(syncCount == 2)
     }
 
+    @Test("뒤에서 하던 동기화가 끝나 갈 때 앱을 열어도 다른 기기의 변경을 받는다")
+    func refreshJoiningSync_fetchesNewChanges() async throws {
+        let device = try await makeSyncedDevice()
+        let other = try BackupTestDevice(server: server)
+        await other.sync()
+        let (gate, openGate) = AsyncStream.makeStream(of: Void.self)
+        var isSyncing = false
+        device.engine.whileSyncing = {
+            isSyncing = true
+            for await _ in gate {}
+            await device.engine.send()
+        }
+        let added = CloudBackupFixture.book(title: "다른 기기의 책")
+        try await device.editReview(book.id, "나가는 순간")
+        device.backgroundTime.isInBackground = true
+        device.backup.uploadBeforeSuspension()
+        while !isSyncing { await Task.yield() }
+        try await other.repo.addBook(added)
+        await other.sync()
+
+        device.backgroundTime.isInBackground = false
+        let refresh = Task { await device.backup.refresh() }
+        for _ in 0..<20 { await Task.yield() }
+        openGate.finish()
+        await refresh.value
+
+        #expect(try device.book(added.id) != nil)
+    }
+
     @Test("하던 동기화가 끝나지 않아도 로그아웃을 확인하면 바로 반납한다")
     func signedOutDuringSync_releasesTimeImmediately() async throws {
         let device = try await makeSyncedDevice()

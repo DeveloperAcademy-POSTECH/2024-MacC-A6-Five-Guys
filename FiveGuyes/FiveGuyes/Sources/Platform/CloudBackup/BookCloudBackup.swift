@@ -405,8 +405,8 @@ extension BookCloudBackup: CloudBackupManaging {
         }
         let isJoining = fetchTask != nil
         await fetchChanges()
-        // 이미 하고 있던 동기화는 방금 고친 책을 보내지 않고 끝날 수 있다.
-        if isJoining, hasUnsentChange, isAccountAvailable, !Task.isCancelled {
+        // 이미 하고 있던 동기화는 방금 고친 책이나 다른 기기의 새 변경을 놓치고 끝날 수 있다. 뒤에서는 올릴 것이 남았을 때만 시간을 더 쓴다.
+        if isJoining, hasUnsentChange || !backgroundTime.isInBackground, isAccountAvailable, !Task.isCancelled {
             enqueueUnsent()
             await fetchChanges()
         }
