@@ -74,27 +74,41 @@ extension BookManagementUseCasesTests {
     @MainActor
     @Test("iCloud에서 오늘보다 하루 뒤의 기록이 들어와도 오늘은 기기 날짜이고, 다시 나눠도 읽은 기록은 그대로다", arguments: [
         true, // 쓰던 기기에 다른 기기의 기록이 들어온다
-        false // 새로 설치한 기기가 빈 홈을 먼저 읽은 뒤 복원한다
+        false // 새로 설치한 기기가 홈을 처음 읽기 전에 복원한다
     ])
     func laterRecordFromCloud_keepsDeviceTodayAndRecords(hasBook: Bool) async throws {
         let server = FakeBackupServer()
         let book = createTestBook()
-        let otherDevice = try BackupTestDevice(server: server, books: [book])
+        // 9일이 목표일인 책. 오늘이 10일로 바뀌면 목표 기간이 끝난 것으로 처리된다.
+        let endingBook = FGUserBook(
+            id: UUID(),
+            bookMetaData: book.bookMetaData,
+            userSettings: FGUserSetting(
+                startPage: 1,
+                targetEndPage: 300,
+                startDate: makeDate("2025-01-01"),
+                targetEndDate: makeDate("2025-01-09"),
+                excludedReadingDays: []
+            ),
+            readingProgress: book.readingProgress,
+            completionStatus: book.completionStatus
+        )
+        let otherDevice = try BackupTestDevice(server: server, books: [book, endingBook])
         await otherDevice.sync()
         let device = try BackupTestDevice(server: server)
         if hasBook { await device.sync() }
 
         let store = LatestReadingDayStoreSpy()
+        // 앱은 백업을 시작하기 전에 기기의 책으로 기준을 만든다.
+        store.seedOnce(from: try device.books())
         let library = makeReadingLibraryUseCase(
             repo: device.repo,
             notificationScheduler: NotificationSchedulerSpy(),
             todayProvider: DefaultReadingDateProvider(
                 dayBoundaryPolicy: DayBoundaryStub(adjustedNowValue: makeDate("2025-01-09")),
                 latestDayStore: store
-            ),
-            latestDayStore: store
+            )
         )
-        #expect(try await library.fetchLibrarySnapshot().readingBooks.isEmpty == !hasBook)
 
         // 동쪽 시간대의 다른 기기에서 9일과 10일에 읽었다.
         otherDevice.now += 1
@@ -108,8 +122,9 @@ extension BookManagementUseCasesTests {
         await otherDevice.sync()
         await device.sync()
 
-        _ = try await library.fetchLibrarySnapshot()
+        #expect(try await library.fetchLibrarySnapshot().readingBooks.count == 2)
         #expect(library.today() == makeDate("2025-01-09"))
+        try await library.rescheduleOnAppOpen(bookId: endingBook.id)
         try await library.rescheduleOnAppOpen(bookId: book.id)
         await device.sync()
 

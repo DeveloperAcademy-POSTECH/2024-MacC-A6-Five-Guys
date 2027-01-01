@@ -60,8 +60,7 @@ struct BookManagementUseCasesTests {
         repo: BookRepo,
         notificationScheduler: any ReadingNotificationScheduling,
         todayProvider: any ReadingDateProviding = ReadingDateProviderStub(todayValue: .distantPast),
-        timeZoneProvider: any ReadingTimeZoneProviding = ReadingTimeZoneProviderStub(),
-        latestDayStore: (any LatestReadingDayStoring)? = nil
+        timeZoneProvider: any ReadingTimeZoneProviding = ReadingTimeZoneProviderStub()
     ) -> ReadingLibraryUseCase {
         ReadingLibraryUseCase(
             fetchReadingBooksUseCase: FetchReadingBooksUseCase(repo: repo),
@@ -75,8 +74,7 @@ struct BookManagementUseCasesTests {
                 scheduleCalculator: ReadingScheduleCalculator(),
                 timeZoneProvider: timeZoneProvider
             ),
-            todayProvider: todayProvider,
-            latestDayStore: latestDayStore
+            todayProvider: todayProvider
         )
     }
 

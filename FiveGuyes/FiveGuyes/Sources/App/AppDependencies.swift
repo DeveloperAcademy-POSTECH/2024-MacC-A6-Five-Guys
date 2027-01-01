@@ -34,11 +34,13 @@ final class AppDependencies {
     /// - Parameter cloudBackupEngine: nil이면 iCloud 백업 없이 동작한다. 테스트와 프리뷰는 넘기지 않는다.
     init(modelContainer: ModelContainer, cloudBackupEngine: (any BookBackupEngine)? = nil) {
         let swiftDataRepo = Self.makeSwiftDataRepo(modelContainer: modelContainer)
+        // iCloud에서 받은 기록은 이 기기에서 지낸 날이 아니므로, 백업을 시작하기 전에 기기의 기록으로만 기준을 만든다.
+        let latestReadingDayStore = UserDefaultsLatestReadingDayStore()
+        latestReadingDayStore.seedOnce(from: (try? swiftDataRepo.allBooks()) ?? [])
         let cloudBackup = cloudBackupEngine.map { Self.makeCloudBackup(engine: $0, repo: swiftDataRepo) }
         let repo: any BookRepo = cloudBackup.map { BackupTrackingBookRepo(base: swiftDataRepo, tracker: $0) } ?? swiftDataRepo
 
         let analyticsLogger = FirebaseAnalyticsEventLogger()
-        let latestReadingDayStore = UserDefaultsLatestReadingDayStore()
         let readingDateProvider = DefaultReadingDateProvider(latestDayStore: latestReadingDayStore, analyticsLogger: analyticsLogger)
         let readingTimeZoneProvider = SystemReadingTimeZoneProvider()
         let notiSettingsStore = UserDefaultsNotificationSettingsStore()
@@ -101,8 +103,7 @@ final class AppDependencies {
             fetchCompletedBooksUseCase: fetchCompletedBooksUseCase,
             deleteBookUseCase: deleteBookUseCase,
             rescheduleOnAppOpenUseCase: rescheduleOnAppOpenUseCase,
-            todayProvider: readingDateProvider,
-            latestDayStore: latestReadingDayStore
+            todayProvider: readingDateProvider
         )
         self.homeNotificationUseCase = homeNotificationUseCase
         self.dailyReadingUseCase = DailyReadingUseCase(

@@ -22,6 +22,8 @@ struct DefaultReadingDateProvider: ReadingDateProviding {
     private let latestDayStore: (any LatestReadingDayStoring)?
     private let analyticsLogger: (any AnalyticsEventLogging)?
     private let calendar: Calendar
+    /// 여러 곳에서 동시에 불러도 더 늦게 기억한 날을 이른 날로 덮지 않게, 읽고 저장하는 일을 한 번에 합니다.
+    private let lock = NSLock()
 
     /// - Parameter latestDayStore: nil이면 기기 시간으로 계산한 날짜를 그대로 씁니다(프리뷰, 테스트 기본값).
     init(
@@ -37,6 +39,10 @@ struct DefaultReadingDateProvider: ReadingDateProviding {
     }
 
     func today() -> Date {
+        lock.withLock { resolveToday() }
+    }
+
+    private func resolveToday() -> Date {
         let deviceToday = dayBoundaryPolicy.adjustedNow()
         guard let latestDayStore else { return deviceToday }
 
@@ -78,7 +84,7 @@ struct DefaultReadingDateProvider: ReadingDateProviding {
         return utc.dateComponents([.day], from: startDate, to: endDate).day
     }
 
-    /// 같은 상황(기기 날짜와 붙잡은 날의 짝)은 한 번만 남깁니다.
+    /// 같은 상황(기기 날짜와 붙잡은 날의 짝)을 이어서 여러 번 만나도 한 번만 남깁니다.
     private func logHeldOnce(deviceKey: ReadingDateKey, heldDay: HeldDay, store: any LatestReadingDayStoring) {
         guard let analyticsLogger else { return }
         let mark = "\(deviceKey.rawValue)>\(heldDay.key.rawValue)"

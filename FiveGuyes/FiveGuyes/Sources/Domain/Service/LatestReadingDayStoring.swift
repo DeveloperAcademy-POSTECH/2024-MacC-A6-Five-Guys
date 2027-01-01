@@ -22,9 +22,21 @@ protocol LatestReadingDayStoring: Sendable {
 }
 
 extension LatestReadingDayStoring {
-    /// 기억한 날보다 늦거나, 기억한 값을 날짜로 읽을 수 없을 때만 바꿉니다.
-    func noteDay(_ key: ReadingDateKey) {
-        if let current = latestDayKey().flatMap({ ReadingDateKey(parsing: $0) }), current >= key { return }
-        saveLatestDayKey(key.rawValue)
+    /// 이 규칙이 없던 버전에서 남긴 기록도 "이미 지낸 날"로 셉니다. 읽는 책에서 읽은 쪽이 있는 날만 봅니다.
+    ///
+    /// 그 뒤의 기록은 `today()`가 이미 기억한 날에 남습니다. 다시 찾으면 `today()`가 버린 앞선 날이 되살아나므로 한 번만 합니다.
+    func seedOnce(from books: [FGUserBook]) {
+        guard !hasSeededFromRecords() else { return }
+        markSeededFromRecords()
+        let latestReadKey = books
+            .filter { !$0.completionStatus.isCompleted }
+            .flatMap { $0.readingProgress.dailyReadingRecords }
+            .filter { $0.value.pagesRead > 0 }
+            .compactMap { ReadingDateKey(parsing: $0.key) }
+            .max()
+        guard let latestReadKey else { return }
+
+        if let current = latestDayKey().flatMap({ ReadingDateKey(parsing: $0) }), current >= latestReadKey { return }
+        saveLatestDayKey(latestReadKey.rawValue)
     }
 }

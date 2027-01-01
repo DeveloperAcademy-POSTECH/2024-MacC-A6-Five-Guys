@@ -149,7 +149,83 @@ struct ReadingDateProviderTests {
         #expect(store.latestDayKey() == "2027-01-09")
     }
 
+    @Test("자정 무렵 두 곳에서 동시에 물어도 더 늦은 날을 이른 날로 덮지 않는다")
+    func concurrentCallsKeepLatestDay() async {
+        let store = PausingLatestReadingDayStore()
+        let provider = DefaultReadingDateProvider(
+            dayBoundaryPolicy: AdvancingDayBoundary(
+                first: Self.instant("2027-01-10T01:00:00Z"),
+                later: Self.instant("2027-01-11T01:00:00Z")
+            ),
+            latestDayStore: store,
+            calendar: seoul
+        )
+
+        // 10일을 저장하기 직전에 다른 호출이 11일을 묻는다.
+        await withCheckedContinuation { continuation in
+            store.onFirstSave = {
+                let finished = DispatchSemaphore(value: 0)
+                DispatchQueue.global().async {
+                    _ = provider.today()
+                    finished.signal()
+                    continuation.resume()
+                }
+                _ = finished.wait(timeout: .now() + 0.3)
+            }
+            _ = provider.today()
+        }
+
+        #expect(store.latestDayKey() == "2027-01-11")
+    }
+
+    // MARK: - 기록으로 기준 만들기
+
+    @Test("읽는 책에서 읽은 쪽이 있는 가장 늦은 날을 지낸 날로 기억한다", arguments: [
+        (nil, "2027-01-05"),
+        ("2027-01-03", "2027-01-05"), // 기억한 날이 더 이르면 기록을 따른다
+        ("2027-01-09", "2027-01-09"), // 기억한 날이 더 늦으면 되돌리지 않는다
+        ("zzz", "2027-01-05") // 기억한 값을 날짜로 읽을 수 없으면 기록을 따른다
+    ])
+    func seedingUsesLatestReadDay(storedKey: String?, expectedKey: String) {
+        let store = LatestReadingDayStoreSpy(latestDayKey: storedKey)
+
+        store.seedOnce(from: [
+            // 읽지 않은 날과 날짜로 읽을 수 없는 키, 완독한 책은 세지 않는다.
+            Self.book(pagesRead: ["2027-01-04": 40, "2027-01-05": 50, "2027-01-06": 0, "٢٠٢٧-٠١-٠٧": 70]),
+            Self.book(pagesRead: ["2027-01-08": 100], isCompleted: true)
+        ])
+
+        #expect(store.latestDayKey() == expectedKey)
+    }
+
+    @Test("기기 날짜를 나흘 앞으로 돌려 기록했다 되돌리면, 앱을 다시 켜도 버린 날이 되살아나지 않는다")
+    func rejectedDayDoesNotReturn() {
+        let store = LatestReadingDayStoreSpy()
+        let books = [Self.book(pagesRead: ["2027-01-14": 40])]
+
+        for day in ["2027-01-10", "2027-01-12"] {
+            store.seedOnce(from: books)
+            let provider = makeProvider(now: "\(day)T01:00:00Z", calendar: seoul, store: store, logger: AnalyticsEventLoggerSpy())
+            #expect(key(provider.today(), seoul) == day)
+        }
+    }
+
     // MARK: - Helpers
+
+    private static func book(pagesRead: [String: Int], isCompleted: Bool = false) -> FGUserBook {
+        let sample = CloudBackupFixture.book()
+        return FGUserBook(
+            id: sample.id,
+            bookMetaData: sample.bookMetaData,
+            userSettings: sample.userSettings,
+            readingProgress: FGReadingProgress(
+                dailyReadingRecords: pagesRead.mapValues { ReadingRecord(targetPages: 100, pagesRead: $0) },
+                lastReadDate: nil,
+                lastReadPage: 0
+            ),
+            completionStatus: FGCompletionStatus(isCompleted: isCompleted, reviewAfterCompletion: "")
+        )
+    }
 
     private func makeProvider(
         now: String,
@@ -193,4 +269,51 @@ private struct FixedDayBoundary: DayBoundaryProviding {
     func adjustedNow() -> Date {
         DefaultDayBoundaryPolicy(calendar: calendar).adjustedDate(from: now)
     }
+}
+
+/// 처음에는 `first`, 그 뒤에는 `later`를 돌려준다.
+private final class AdvancingDayBoundary: DayBoundaryProviding, @unchecked Sendable {
+    private let lock = NSLock()
+    private let first: Date
+    private let later: Date
+    private var wasCalled = false
+
+    init(first: Date, later: Date) {
+        self.first = first
+        self.later = later
+    }
+
+    func adjustedNow() -> Date {
+        lock.withLock {
+            defer { wasCalled = true }
+            return wasCalled ? later : first
+        }
+    }
+}
+
+/// 첫 저장 직전에 `onFirstSave`를 부른다.
+private final class PausingLatestReadingDayStore: LatestReadingDayStoring, @unchecked Sendable {
+    private let base = LatestReadingDayStoreSpy()
+    private let lock = NSLock()
+    private var firstSaveAction: (() -> Void)?
+
+    var onFirstSave: (() -> Void)? {
+        get { lock.withLock { firstSaveAction } }
+        set { lock.withLock { firstSaveAction = newValue } }
+    }
+
+    func saveLatestDayKey(_ key: String) {
+        let action = lock.withLock {
+            defer { firstSaveAction = nil }
+            return firstSaveAction
+        }
+        action?()
+        base.saveLatestDayKey(key)
+    }
+
+    func latestDayKey() -> String? { base.latestDayKey() }
+    func hasSeededFromRecords() -> Bool { base.hasSeededFromRecords() }
+    func markSeededFromRecords() { base.markSeededFromRecords() }
+    func loggedHeldMark() -> String? { base.loggedHeldMark() }
+    func saveLoggedHeldMark(_ mark: String) { base.saveLoggedHeldMark(mark) }
 }
