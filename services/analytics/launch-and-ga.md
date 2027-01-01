@@ -58,8 +58,10 @@
 
 - 설정 화면의 "개인정보 처리방침"을 누르면 브라우저에서 https://zaehorang.github.io/read-a-bite/privacy/ 를 연다. App Store Connect에도 1.7.0부터 이 주소를 넣는다. 페이지 원본은 `zaehorang/read-a-bite` 저장소에 있다.
 - 이벤트, 매개변수, iCloud에 저장하는 내용을 바꾸면 출시할 때 이 방침과 App Store Connect의 개인정보 답변도 맞춘다.
-- 앱 코드가 쓰는 [사유가 필요한 API](https://developer.apple.com/documentation/technotes/tn3183-adding-required-reason-api-entries-to-your-privacy-manifest)는 `FiveGuyes/FiveGuyes/PrivacyInfo.xcprivacy`에 적는다. 지금은 `UserDefaults` 하나다. Firebase가 쓰는 것은 Firebase의 매니페스트에 있으므로 적지 않는다.
-- 앱이 직접 보내는 GA 이벤트는 같은 파일에 수집 항목 "제품 상호작용"(분석 목적, 사용자와 연결하지 않음, 추적에 쓰지 않음)으로 적는다. 이 값은 App Store Connect의 개인정보 답변과 같아야 한다.
+- 앱 코드가 쓰는 [사유가 필요한 API](https://developer.apple.com/documentation/technotes/tn3183-adding-required-reason-api-entries-to-your-privacy-manifest)는 `FiveGuyes/FiveGuyes/PrivacyInfo.xcprivacy`에 적는다. 지금은 `UserDefaults` 하나다. 이 파일은 앱 코드가 직접 쓰는 것만 다루고, SDK가 쓰는 것은 적지 않는다. Firebase SDK 중에는 자체 매니페스트가 있는 것도 있지만 [GA SDK에는 없다](https://support.google.com/analytics/answer/10285841).
+- 앱이 직접 보내는 GA 이벤트는 같은 파일의 수집 항목에 적는다. 화면 조회와 완료 이벤트는 "제품 상호작용", 관찰 이벤트(`today_held`)는 "기타 진단 데이터"다. 둘 다 분석 목적이고, 사용자와 연결되며, 추적에는 쓰지 않는다.
+- "연결됨"으로 적는 이유: GA가 이벤트마다 앱 설치별 식별자를 붙이는데, Apple은 [기기를 통한 연결도 사용자와 연결된 것](https://developer.apple.com/app-store/app-privacy-details/#linked-data)으로 본다.
+- App Store Connect의 개인정보 답변에서도 두 항목을 같은 값(분석 목적, 연결됨, 추적 안 함)으로 답한다.
 
 ## 진짜 plist가 필요할 때
 
