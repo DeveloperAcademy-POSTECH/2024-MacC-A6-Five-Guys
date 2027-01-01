@@ -33,7 +33,7 @@ extension SwiftDataBookRepo: BookBackupRepo {
             }
             try modelContext.save()
         } catch {
-            modelContext.rollback()
+            discardChanges()
             throw error
         }
 

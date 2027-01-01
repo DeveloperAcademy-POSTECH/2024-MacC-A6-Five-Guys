@@ -17,7 +17,9 @@ final class SwiftDataBookRepo: BookRepo {
     static let migrationCompletionVersionKey = "readingRecordKeyMigrationV1Completed"
     private static let settingsDateKeyMigrationVersionKey = "settingsDateKeyMigrationV1Completed"
 
-    let modelContext: ModelContext
+    /// context만 쥐고 있으면 컨테이너가 먼저 해제될 때 앱이 종료된다.
+    private let modelContainer: ModelContainer
+    private(set) var modelContext: ModelContext
     private let migrationUserDefaults: UserDefaults
     private let migrationCompletionKey: String
     private let settingsDateKeyMigrationCompletionKey: String
@@ -40,7 +42,10 @@ final class SwiftDataBookRepo: BookRepo {
         migrationCompletionKey: String,
         migrationLogger: any MigrationDiagnosticLogging = SystemMigrationDiagnosticLogger()
     ) {
+        self.modelContainer = modelContainer
         self.modelContext = modelContainer.mainContext
+        // 모든 쓰기는 직접 저장한다. 저장에 실패해 버린 변경이 나중에 자동으로 저장되지 않게 한다.
+        modelContainer.mainContext.autosaveEnabled = false
         self.migrationUserDefaults = migrationUserDefaults
         self.migrationCompletionKey = migrationCompletionKey
         self.settingsDateKeyMigrationCompletionKey = "\(migrationCompletionKey).\(Self.settingsDateKeyMigrationVersionKey)"
@@ -62,7 +67,7 @@ final class SwiftDataBookRepo: BookRepo {
         do {
             try modelContext.save()
         } catch {
-            modelContext.rollback()
+            discardChanges()
             throw RepoError.saveFailed
         }
     }
@@ -75,7 +80,7 @@ final class SwiftDataBookRepo: BookRepo {
         do {
             try modelContext.save()
         } catch {
-            modelContext.rollback()
+            discardChanges()
             throw RepoError.updateFailed
         }
     }
@@ -92,7 +97,7 @@ final class SwiftDataBookRepo: BookRepo {
             modelContext.delete(swiftDataBook)
             try modelContext.save()
         } catch {
-            modelContext.rollback()
+            discardChanges()
             throw RepoError.deleteFailed
         }
     }
@@ -141,7 +146,7 @@ final class SwiftDataBookRepo: BookRepo {
         do {
             try modelContext.save()
         } catch {
-            modelContext.rollback()
+            discardChanges()
             throw RepoError.updateFailed
         }
     }
@@ -154,12 +159,17 @@ final class SwiftDataBookRepo: BookRepo {
         do {
             try modelContext.save()
         } catch {
-            modelContext.rollback()
+            discardChanges()
             throw RepoError.updateFailed
         }
     }
 
     // MARK: - Helper Methods
+
+    /// 저장하지 못한 변경을 버린다. `rollback()`을 쓰면 iOS 26에서 그 책을 다시 읽을 때 앱이 죽으므로 context를 새로 만든다.
+    func discardChanges() {
+        modelContext = ModelContext(modelContainer)
+    }
 
     func prewarmReadingRecordKeyMigrationIfNeeded() throws {
         try migrateStorageIfNeeded()
