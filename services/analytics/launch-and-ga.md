@@ -43,6 +43,12 @@
 
 화면 이름을 `screen_name`과 `screen_class`에 똑같이 넣는다. `screen_class`를 비우면 Firebase가 SwiftUI 창의 타입 이름으로 채우는데, iOS 27에서는 그 이름이 GA 한도인 100자를 넘어 `screen_name`까지 함께 버려진다(SDK 11.5.0과 13.3.0에서 확인).
 
+## 개인정보 처리방침과 매니페스트
+
+- 설정 화면의 "개인정보 처리방침"을 누르면 브라우저에서 https://zaehorang.github.io/read-a-bite/privacy/ 를 연다. App Store Connect의 방침 URL과 같은 주소다. 페이지 원본은 `zaehorang/read-a-bite` 저장소에 있다.
+- 이벤트, 매개변수, iCloud에 저장하는 내용을 바꾸면 출시할 때 이 방침과 App Store Connect의 개인정보 답변도 맞춘다.
+- 앱 코드가 쓰는 [사유가 필요한 API](https://developer.apple.com/documentation/technotes/tn3183-adding-required-reason-api-entries-to-your-privacy-manifest)는 `FiveGuyes/FiveGuyes/PrivacyInfo.xcprivacy`에 적는다. 지금은 `UserDefaults` 하나다. Firebase가 쓰는 것은 Firebase의 매니페스트에 있으므로 적지 않는다.
+
 ## 진짜 plist가 필요할 때
 
 plist 없이도 Debug 앱 실행과 테스트가 가능하다. Firebase 동작을 실제로 확인할 때만 넣는다. 넣는 방법은 `handbook/where/setup.md`를 본다.

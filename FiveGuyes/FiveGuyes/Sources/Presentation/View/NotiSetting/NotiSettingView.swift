@@ -62,9 +62,12 @@ struct NotiSettingView: View {
                     }
 
                     CloudBackupSettingSection(viewModel: cloudBackupViewModel)
+
+                    PrivacyPolicySection()
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 10)
+                .padding(.bottom, 20)
             }
             .scrollBounceBehavior(.basedOnSize)
         }
