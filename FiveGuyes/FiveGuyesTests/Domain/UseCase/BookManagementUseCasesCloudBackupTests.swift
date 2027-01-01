@@ -110,17 +110,17 @@ extension BookManagementUseCasesTests {
             )
         )
 
-        // 동쪽 시간대의 다른 기기에서 9일과 10일에 읽었다.
+        // 동쪽 시간대의 다른 기기에서 10일에 읽었다. 이 기기의 오늘인 9일은 아직 읽지 않았다.
         otherDevice.now += 1
-        for (day, page) in [("2025-01-09", 40), ("2025-01-10", 80)] {
-            _ = try await makeDailyReadingUseCase(
-                repo: otherDevice.repo,
-                notificationScheduler: NotificationSchedulerSpy(),
-                todayProvider: ReadingDateProviderStub(todayValue: makeDate(day))
-            ).recordReading(bookId: book.id, pagesRead: page)
-        }
+        _ = try await makeDailyReadingUseCase(
+            repo: otherDevice.repo,
+            notificationScheduler: NotificationSchedulerSpy(),
+            todayProvider: ReadingDateProviderStub(todayValue: makeDate("2025-01-10"))
+        ).recordReading(bookId: book.id, pagesRead: 80)
         await otherDevice.sync()
         await device.sync()
+        let received = try #require(try device.book(book.id)?.readingProgress)
+        let backedUp = try server.payload(of: book.id)?.dailyReadingRecords
 
         #expect(try await library.fetchLibrarySnapshot().readingBooks.count == 2)
         #expect(library.today() == makeDate("2025-01-09"))
@@ -128,11 +128,11 @@ extension BookManagementUseCasesTests {
         try await library.rescheduleOnAppOpen(bookId: book.id)
         await device.sync()
 
-        for progress in [try device.book(book.id)?.readingProgress, try otherDevice.book(book.id)?.readingProgress] {
-            let progress = try #require(progress)
-            #expect(progress.dailyReadingRecords.mapValues(\.pagesRead).filter { $0.value > 0 } == ["2025-01-09": 40, "2025-01-10": 80])
-            #expect(progress.lastReadPage == 80)
-        }
+        let progress = try #require(try device.book(book.id)?.readingProgress)
+        #expect(progress.dailyReadingRecords != received.dailyReadingRecords) // 남은 분량을 실제로 다시 나눴다
+        #expect(progress.dailyReadingRecords.mapValues(\.pagesRead).filter { $0.value > 0 } == ["2025-01-10": 80])
+        #expect(progress.lastReadPage == 80)
+        #expect(try server.payload(of: book.id)?.dailyReadingRecords == backedUp)
     }
 
     @MainActor

@@ -36,7 +36,7 @@ final class AppDependencies {
         let swiftDataRepo = Self.makeSwiftDataRepo(modelContainer: modelContainer)
         // iCloud에서 받은 기록은 이 기기에서 지낸 날이 아니므로, 백업을 시작하기 전에 기기의 기록으로만 기준을 만든다.
         let latestReadingDayStore = UserDefaultsLatestReadingDayStore()
-        latestReadingDayStore.seedOnce(from: (try? swiftDataRepo.allBooks()) ?? [])
+        latestReadingDayStore.seedOnce(from: try swiftDataRepo.allBooks())
         let cloudBackup = cloudBackupEngine.map { Self.makeCloudBackup(engine: $0, repo: swiftDataRepo) }
         let repo: any BookRepo = cloudBackup.map { BackupTrackingBookRepo(base: swiftDataRepo, tracker: $0) } ?? swiftDataRepo
 

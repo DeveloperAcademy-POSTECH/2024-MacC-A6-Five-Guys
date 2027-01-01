@@ -25,10 +25,13 @@ extension LatestReadingDayStoring {
     /// 이 규칙이 없던 버전에서 남긴 기록도 "이미 지낸 날"로 셉니다. 읽는 책에서 읽은 쪽이 있는 날만 봅니다.
     ///
     /// 그 뒤의 기록은 `today()`가 이미 기억한 날에 남습니다. 다시 찾으면 `today()`가 버린 앞선 날이 되살아나므로 한 번만 합니다.
-    func seedOnce(from books: [FGUserBook]) {
+    /// 책을 읽지 못해도 다시 하지 않습니다. 다음에는 iCloud에서 받은 기록이 섞여 있을 수 있습니다.
+    ///
+    /// - Parameter books: 아직 기준을 만들지 않았을 때만 읽습니다.
+    func seedOnce(from books: @autoclosure () throws -> [FGUserBook]) {
         guard !hasSeededFromRecords() else { return }
         markSeededFromRecords()
-        let latestReadKey = books
+        let latestReadKey = ((try? books()) ?? [])
             .filter { !$0.completionStatus.isCompleted }
             .flatMap { $0.readingProgress.dailyReadingRecords }
             .filter { $0.value.pagesRead > 0 }

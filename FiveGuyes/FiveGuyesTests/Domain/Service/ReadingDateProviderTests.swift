@@ -39,7 +39,8 @@ struct ReadingDateProviderTests {
         let honoluluProvider = makeProvider(now: "2027-01-10T10:00:00Z", calendar: honolulu, store: store, logger: logger)
         let today = honoluluProvider.today()
 
-        #expect(key(today, honolulu) == "2027-01-10")
+        // 붙잡은 날의 자정(호놀룰루 1월 10일 00:00)을 돌려준다.
+        #expect(today == Self.instant("2027-01-10T10:00:00Z"))
         #expect(store.latestDayKey() == "2027-01-10")
         #expect(logger.events == [.todayHeld(daysHeld: 1)])
     }
@@ -64,7 +65,8 @@ struct ReadingDateProviderTests {
 
         // 호놀룰루 1월 10일 09:00
         let sameDay = makeProvider(now: "2027-01-10T19:00:00Z", calendar: honolulu, store: store, logger: logger)
-        #expect(key(sameDay.today(), honolulu) == "2027-01-10")
+        // 붙잡기가 끝나면 다시 4시간 이른 시각을 돌려준다.
+        #expect(sameDay.today() == Self.instant("2027-01-10T15:00:00Z"))
         // 호놀룰루 1월 11일 09:00
         let nextDay = makeProvider(now: "2027-01-11T19:00:00Z", calendar: honolulu, store: store, logger: logger)
         #expect(key(nextDay.today(), honolulu) == "2027-01-11")
@@ -208,6 +210,22 @@ struct ReadingDateProviderTests {
             let provider = makeProvider(now: "\(day)T01:00:00Z", calendar: seoul, store: store, logger: AnalyticsEventLoggerSpy())
             #expect(key(provider.today(), seoul) == day)
         }
+    }
+
+    @Test("기준을 이미 만들었으면 책을 읽지 않고, 읽지 못했으면 다시 만들지 않는다")
+    func seedingReadsBooksOnlyOnce() {
+        let store = LatestReadingDayStoreSpy()
+        var readCount = 0
+        func readBooks() throws -> [FGUserBook] {
+            readCount += 1
+            throw CocoaError(.fileReadUnknown)
+        }
+
+        store.seedOnce(from: try readBooks())
+        store.seedOnce(from: try readBooks())
+
+        #expect(readCount == 1)
+        #expect(store.latestDayKey() == nil)
     }
 
     // MARK: - Helpers
