@@ -60,6 +60,8 @@ final class FakeBackupEngine: BookBackupEngine {
     let server: FakeBackupServer
     var isAvailable = true
     var fetchError: Error?
+    /// 가져온 뒤 `syncNow()`가 끝나기 전에 할 일
+    var whileSyncing: (() async throws -> Void)?
     private(set) var isRunning = false
     private(set) var createZoneCount = 0
     private weak var handler: (any BookBackupEngineHandling)?
@@ -113,6 +115,7 @@ final class FakeBackupEngine: BookBackupEngine {
         }
         sequence = server.sequence
         handler?.handle(.stateUpdated(Data("\(sequence)".utf8)))
+        try await whileSyncing?()
     }
 
     /// 대기 중인 변경을 한 번 보낸다.
@@ -194,6 +197,27 @@ final class InMemoryBackupLedgerStore: BookBackupLedgerStoring {
     }
 }
 
+/// iOS가 주는 실행 시간. 반납하지 않은 시간이 있으면 `isHeld`가 true다.
+@MainActor
+final class FakeBackgroundTime: BackgroundTimeProviding {
+    var isInBackground = false
+    private(set) var beginCount = 0
+    private(set) var isHeld = false
+    private var onExpiration: (@MainActor () -> Void)?
+
+    func begin(onExpiration: @escaping @MainActor () -> Void) -> @MainActor () -> Void {
+        beginCount += 1
+        isHeld = true
+        self.onExpiration = onExpiration
+        return { self.isHeld = false }
+    }
+
+    func expire() {
+        isHeld = false
+        onExpiration?()
+    }
+}
+
 final class CloudBackupSettingsStoreStub: CloudBackupSettingsStoring, @unchecked Sendable {
     private let lock = NSLock()
     private var isEnabled = true
@@ -209,6 +233,7 @@ final class BackupTestDevice {
     let localRepo: SwiftDataBookRepo
     let ledgerStore = InMemoryBackupLedgerStore()
     let settingsStore = CloudBackupSettingsStoreStub()
+    let backgroundTime = FakeBackgroundTime()
     let server: FakeBackupServer
     var now: Date
     private(set) var engine: FakeBackupEngine
@@ -234,7 +259,13 @@ final class BackupTestDevice {
         self.server = server
         self.now = now
         engine = FakeBackupEngine(server: server)
-        backup = BookCloudBackup(engine: engine, repo: localRepo, ledgerStore: ledgerStore, settingsStore: settingsStore)
+        backup = BookCloudBackup(
+            engine: engine,
+            repo: localRepo,
+            ledgerStore: ledgerStore,
+            settingsStore: settingsStore,
+            backgroundTime: backgroundTime
+        )
         repo = BackupTrackingBookRepo(base: localRepo, tracker: backup)
         relaunch()
     }
@@ -247,6 +278,7 @@ final class BackupTestDevice {
             repo: localRepo,
             ledgerStore: ledgerStore,
             settingsStore: settingsStore,
+            backgroundTime: backgroundTime,
             now: { [weak self] in self?.now ?? Date() }
         )
         backup.onLibraryChange = { [weak self] in self?.libraryChangeCount += 1 }

@@ -281,6 +281,7 @@ final class PreviewCloudBackup: CloudBackupManaging {
     }
 
     func refresh() async {}
+    func uploadBeforeSuspension() async {}
 }
 
 #endif

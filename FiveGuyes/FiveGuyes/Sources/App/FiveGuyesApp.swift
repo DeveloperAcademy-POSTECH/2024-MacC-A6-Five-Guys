@@ -48,8 +48,14 @@ struct FiveGuyesApp: App {
                 .modelContainer(container)
         }
         .onChange(of: scenePhase) { _, newPhase in
-            guard newPhase == .active else { return }
-            Task { await dependencies.cloudBackupUseCase.refresh() }
+            switch newPhase {
+            case .active:
+                Task { await dependencies.cloudBackupUseCase.refresh() }
+            case .background:
+                Task { await dependencies.cloudBackupUseCase.uploadBeforeSuspension() }
+            default:
+                break
+            }
         }
     }
 

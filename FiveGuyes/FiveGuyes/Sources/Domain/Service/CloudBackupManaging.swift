@@ -14,6 +14,8 @@ protocol CloudBackupManaging: Sendable {
     func setEnabled(_ isEnabled: Bool)
     /// iCloud 계정 상태와 서버 변경을 다시 확인한다.
     func refresh() async
+    /// 앱이 뒤로 갔을 때 부른다. 올리지 못한 변경이 있으면 iOS가 허락하는 시간 안에서 마저 올린다.
+    func uploadBeforeSuspension() async
 }
 
 /// iCloud 권한이 없는 앱, 테스트, 프리뷰에서 쓰는 구현. 아무것도 백업하지 않는다.
@@ -29,4 +31,5 @@ struct UnsupportedCloudBackup: CloudBackupManaging {
 
     func setEnabled(_ isEnabled: Bool) {}
     func refresh() async {}
+    func uploadBeforeSuspension() async {}
 }
