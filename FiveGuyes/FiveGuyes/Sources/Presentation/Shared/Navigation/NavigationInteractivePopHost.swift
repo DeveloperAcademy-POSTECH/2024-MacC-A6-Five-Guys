@@ -22,7 +22,8 @@ struct NavigationInteractivePopHost: View {
 
     var body: some View {
         NavigationInteractivePopConfigurator(
-            isEnabled: navigationCoordinator.isInteractivePopEnabled
+            isEnabled: navigationCoordinator.isInteractivePopEnabled,
+            navigationCoordinator: navigationCoordinator
         )
         .frame(width: 0, height: 0)
     }
@@ -30,10 +31,12 @@ struct NavigationInteractivePopHost: View {
 
 private struct NavigationInteractivePopConfigurator: UIViewControllerRepresentable {
     let isEnabled: Bool
+    let navigationCoordinator: NavigationCoordinator
 
     func makeUIViewController(context: Context) -> NavigationPopHostController {
         let viewController = NavigationPopHostController()
         viewController.isInteractivePopEnabled = isEnabled
+        viewController.navigationCoordinator = navigationCoordinator
         return viewController
     }
 
@@ -108,6 +111,8 @@ final class NavigationPopGestureDelegateTracker {
 private final class NavigationPopHostController: UIViewController {
     private let popGestureDelegateTracker = NavigationPopGestureDelegateTracker()
 
+    weak var navigationCoordinator: NavigationCoordinator?
+
     var isInteractivePopEnabled: Bool = false {
         didSet {
             applyPolicy()
@@ -143,6 +148,7 @@ private final class NavigationPopHostController: UIViewController {
             return
         }
 
+        navigationCoordinator?.navigationController = navigationController
         popGestureDelegateTracker.apply(
             isEnabled: isInteractivePopEnabled,
             to: popGestureRecognizer

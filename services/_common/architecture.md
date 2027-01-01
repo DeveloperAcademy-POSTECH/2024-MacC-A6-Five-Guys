@@ -148,6 +148,7 @@ func submit() async -> Destination?     // 화면 이동: 판단 결과만 반�
 - ViewModel을 두는 화면은 route마다 하나 둔다. 여러 단계로 된 화면은 단계마다 둘 수 있다.
 - route 타입(`Screens`, `NavigationPathItem`)은 Presentation에 둔다.
 - `NavigationCoordinator`는 화면 이동 상태만 관리하고 의존성을 갖지 않는다. View는 environment로 받고, ViewModel은 모른다. ([ADR-0006](../../history/decisions/adr-0006-stack-back-path-only-policy.md), [ADR-0007](../../history/decisions/adr-0007-navigation-back-gesture-action-boundary.md))
+- 화면을 벗어나며 저장하는 작업(`onStepPopExitAction`)은 화면 이동을 막지 않는다. 그 결과를 보여 주는 화면은 읽기 전에 `waitForStepPopExitAction()`을 부르고, `stepPopExitCount`가 바뀌면 다시 읽는다. 뒤로 돌아오자마자 다음 화면을 띄울 때는 먼저 `waitForTransition()`을 부른다.
 - 여러 Preview가 함께 쓰는 조립·대역·샘플 데이터는 `Presentation/Preview/`에 둔다.
 
 ### Domain
