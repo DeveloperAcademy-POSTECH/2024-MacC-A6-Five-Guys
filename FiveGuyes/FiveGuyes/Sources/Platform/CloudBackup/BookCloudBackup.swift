@@ -386,6 +386,7 @@ extension BookCloudBackup: CloudBackupManaging {
         guard !Task.isCancelled else { return }
         self.isAccountAvailable = isAccountAvailable
         publishStatus()
+        if !isAccountAvailable { cancelBackgroundUpload() }
         guard isAccountAvailable, settingsStore.fetchCloudBackupEnabled() else { return }
 
         hasRetriedZoneCreation = false

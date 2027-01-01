@@ -225,6 +225,24 @@ struct BookCloudBackupBackgroundTests {
         await refresh.value
     }
 
+    @Test("계정을 확인하는 동안 또 고쳐도 로그아웃이면 다시 확인하지 않고 반납한다")
+    func editWhileChecking_doesNotCheckAgain() async throws {
+        let device = try await makeSyncedDevice()
+        try await device.editReview(book.id, "나가는 순간")
+        device.engine.isAvailable = false
+        var checkCount = 0
+        device.engine.whileCheckingAccount = {
+            checkCount += 1
+            device.backup.uploadBeforeSuspension()
+        }
+        device.backup.uploadBeforeSuspension()
+        await device.backgroundTime.waitUntilReturned()
+        for _ in 0..<20 { await Task.yield() }
+
+        #expect(checkCount == 1)
+        #expect(device.backgroundTime.beginCount == 1)
+    }
+
     @Test("계정을 확인하는 중에 로그아웃하면 늦게 온 답으로 되돌리지 않는다")
     func signedOutWhileChecking_isKept() async throws {
         let device = try await makeSyncedDevice()
