@@ -36,9 +36,10 @@ final class BookCloudBackup {
     private var endBackgroundTime: (@MainActor () -> Void)?
     /// 뒤에서 올리는 동안 또 고쳤다.
     private var didChangeDuringUpload = false
+    private var didTimeExpire = false
 
     private var isAccountAvailable = true
-    /// 계정 이벤트를 받을 때마다 바뀐다. 그 전에 시작한 계정 확인의 답을 버리는 데 쓴다.
+    /// 계정 이벤트를 받거나 계정을 새로 확인할 때마다 바뀐다. 그 전에 시작한 확인의 답을 버리는 데 쓴다.
     private var accountRevision = 0
     private var isStorageFull = false
     private var isRestoring = false
@@ -161,6 +162,12 @@ final class BookCloudBackup {
         endBackgroundTime?()
         endBackgroundTime = nil
         backgroundUpload = nil
+    }
+
+    /// 시간이 다 된 직후 다시 요청하면 iOS가 만료를 알리지 않고 앱을 종료할 수 있다. 그때는 다음에 앱을 열거나 나갈 때 올린다.
+    private func uploadIfInBackground() {
+        guard backgroundTime.isInBackground, !didTimeExpire else { return }
+        uploadBeforeSuspension()
     }
 
     private func cancelBackgroundUpload() {
@@ -383,6 +390,7 @@ extension BookCloudBackup: CloudBackupManaging {
     func refresh() async {
         guard settingsStore.fetchCloudBackupEnabled() else { return }
 
+        accountRevision += 1
         let revision = accountRevision
         let isAvailable = await engine.isAccountAvailable()
         guard !Task.isCancelled else { return }
@@ -420,7 +428,9 @@ extension BookCloudBackup: CloudBackupManaging {
             return
         }
 
+        didTimeExpire = false
         endBackgroundTime = backgroundTime.begin { [weak self] in
+            self?.didTimeExpire = true
             self?.cancelBackgroundUpload()
         }
         backgroundUpload = Task {
@@ -449,7 +459,7 @@ extension BookCloudBackup: BookChangeTracking {
         ledger.recordDeletion(of: id)
         saveLedger()
         engine.enqueue(saving: [], deleting: [id])
-        if backgroundTime.isInBackground { uploadBeforeSuspension() }
+        uploadIfInBackground()
     }
 
     func bookDeletionFailed(id: UUID) {
@@ -475,7 +485,7 @@ extension BookCloudBackup: BookChangeTracking {
         }
         if ledger.unsentIDs.contains(book.id) {
             engine.enqueue(saving: [book.id], deleting: [])
-            if backgroundTime.isInBackground { uploadBeforeSuspension() }
+            uploadIfInBackground()
         }
     }
 }

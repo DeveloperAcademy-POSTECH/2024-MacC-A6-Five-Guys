@@ -140,6 +140,9 @@ struct BookCloudBackupBackgroundTests {
         #expect(device.entry(book.id)?.needsUpload == true)
 
         try await device.editReview(book.id, "다시 나감")
+        // 시간이 다 된 직후에는 뒤에서 고쳐도 다시 요청하지 않는다.
+        #expect(device.backgroundTime.beginCount == 1)
+        device.backup.uploadBeforeSuspension()
         #expect(device.backgroundTime.beginCount == 2)
         openFirst.finish()
         while syncCount < 2 { await Task.yield() }
@@ -270,6 +273,24 @@ struct BookCloudBackupBackgroundTests {
 
         #expect(checkCount == 1)
         #expect(device.backgroundTime.beginCount == 1)
+    }
+
+    @Test("먼저 시작한 계정 확인의 답이 늦게 와도 새 업로드를 멈추지 않는다")
+    func staleSignedOutAnswer_isIgnored() async throws {
+        let device = try await makeSyncedDevice()
+        try await device.editReview(book.id, "나가는 순간")
+        device.engine.whileSyncing = { await device.engine.send() }
+        device.engine.isAvailable = false
+        device.engine.whileCheckingAccount = {
+            // 로그아웃으로 답이 정해진 뒤 다시 로그인하고 앱을 나간다.
+            device.engine.whileCheckingAccount = nil
+            device.engine.isAvailable = true
+            await device.backup.refresh()
+        }
+        await device.backup.refresh()
+
+        #expect(device.backup.status.problem == nil)
+        #expect(try server.payload(of: book.id)?.review == "나가는 순간")
     }
 
     @Test("계정을 확인하는 중에 로그아웃하면 늦게 온 답으로 되돌리지 않는다", arguments: [true, false])

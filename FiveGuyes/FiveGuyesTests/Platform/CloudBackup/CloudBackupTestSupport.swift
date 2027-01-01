@@ -63,7 +63,7 @@ final class FakeBackupEngine: BookBackupEngine {
     /// 가져온 뒤 `syncNow()`가 끝나기 전에 할 일
     var whileSyncing: (() async throws -> Void)?
     /// 계정을 확인해 답을 정한 뒤 돌려주기 전에 할 일
-    var whileCheckingAccount: (() -> Void)?
+    var whileCheckingAccount: (() async -> Void)?
     private(set) var isRunning = false
     private(set) var createZoneCount = 0
     private(set) var stopCount = 0
@@ -107,7 +107,7 @@ final class FakeBackupEngine: BookBackupEngine {
 
     func isAccountAvailable() async -> Bool {
         let answer = isAvailable
-        whileCheckingAccount?()
+        await whileCheckingAccount?()
         return answer
     }
 
