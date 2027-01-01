@@ -257,6 +257,27 @@ struct DailyProgressViewModelTests {
         #expect(bookCompletionUseCase.completeBookCallCount == 0)
     }
 
+    @Test("DailyProgressViewModel: 저장한 뒤 읽을 쪽이 남은 새 계획을 받았으면 축하하지 않고 알린다")
+    func dailyProgress_planChangedBeforeCompletion_showsAlert() async {
+        let book = makeBook()
+        let dailyReadingUseCase = DailyReadingUseCaseStub(book: book)
+        let bookCompletionUseCase = BookCompletionUseCaseStub()
+        dailyReadingUseCase.recordReadingResult = .completed(updatedBook: book)
+        bookCompletionUseCase.completeFinishedBookResult = false
+        let viewModel = DailyProgressViewModel(
+            dailyReadingUseCase: dailyReadingUseCase,
+            bookCompletionUseCase: bookCompletionUseCase
+        )
+
+        let outcome = await viewModel.submit(book)
+
+        guard case .none = outcome else {
+            Issue.record("Expected .none, got \(outcome)")
+            return
+        }
+        #expect(viewModel.showRecordChangedAlert)
+    }
+
     @Test("DailyProgressViewModel: 완독 처리에 실패해 다시 시도하면 이 화면에서 저장한 책과 비교한다")
     func dailyProgress_retryAfterCompletionFailure_comparesWithSavedBook() async {
         let book = makeBook()

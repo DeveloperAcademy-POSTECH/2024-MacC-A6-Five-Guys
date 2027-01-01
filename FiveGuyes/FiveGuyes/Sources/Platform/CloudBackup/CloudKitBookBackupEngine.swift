@@ -207,8 +207,8 @@ extension CloudKitBookBackupEngine: CKSyncEngineDelegate {
             handler?.handle(.stateUpdated(state))
         case .accountChange(let change):
             switch change.changeType {
-            case .signIn, .switchAccounts:
-                handler?.handle(.accountChanged)
+            case .signIn(let user), .switchAccounts(_, let user):
+                handler?.handle(.accountChanged(accountID: user.recordName))
             case .signOut:
                 handler?.handle(.signedOut)
             @unknown default:
@@ -293,6 +293,8 @@ extension CloudKitBookBackupEngine: CKSyncEngineDelegate {
     }
 
     private func recordToSave(_ recordID: CKRecord.ID, syncEngine: CKSyncEngine) -> CKRecord? {
+        // 예전 엔진이 늦게 물으면, 새 엔진이 보내는 중인 내용의 기록이 바뀌어 보내지 않은 수정을 보낸 것으로 적는다.
+        guard syncEngine === engine else { return nil }
         guard let bookID = UUID(uuidString: recordID.recordName),
               let record = handler?.recordToSave(id: bookID) else {
             syncEngine.state.remove(pendingRecordZoneChanges: [.saveRecord(recordID)])

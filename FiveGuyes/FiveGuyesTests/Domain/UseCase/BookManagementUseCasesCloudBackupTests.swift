@@ -199,6 +199,50 @@ extension BookManagementUseCasesTests {
     }
 
     @MainActor
+    @Test("마지막 쪽을 저장한 뒤 읽을 쪽이 남은 새 계획을 받았으면 완독으로 바꾸지 않는다", arguments: [true, false])
+    func completeFinishedBook_keepsExtendedPlan(receivesNewPlan: Bool) async throws {
+        let device = try BackupTestDevice(server: FakeBackupServer())
+        let book = createTestBook()
+        let targetEndPage = book.userSettings.targetEndPage
+        try await device.repo.addBook(book)
+        let today = book.userSettings.startDate
+        _ = try await makeDailyReadingUseCase(
+            repo: device.repo,
+            notificationScheduler: NotificationSchedulerSpy(),
+            todayProvider: ReadingDateProviderStub(todayValue: today)
+        ).recordReading(bookId: book.id, pagesRead: targetEndPage)
+        let recorded = try #require(try device.book(book.id))
+        if receivesNewPlan {
+            let newPlan = FGUserBook(
+                id: book.id,
+                bookMetaData: book.bookMetaData,
+                userSettings: FGUserSetting(
+                    startPage: book.userSettings.startPage,
+                    targetEndPage: targetEndPage + 100,
+                    startDate: book.userSettings.startDate,
+                    targetEndDate: book.userSettings.targetEndDate,
+                    excludedReadingDays: []
+                ),
+                readingProgress: recorded.readingProgress,
+                completionStatus: recorded.completionStatus
+            )
+            _ = try device.localRepo.applyBackup(saving: [newPlan], deleting: [])
+        }
+        let completion = makeBookCompletionUseCase(
+            repo: device.repo,
+            notificationScheduler: NotificationSchedulerSpy(),
+            todayProvider: ReadingDateProviderStub(todayValue: today)
+        )
+
+        let isCompleted = try await completion.completeFinishedBook(id: book.id)
+
+        let stored = try #require(try device.book(book.id))
+        #expect(isCompleted == !receivesNewPlan)
+        #expect(stored.completionStatus.isCompleted == !receivesNewPlan)
+        #expect(stored.userSettings.targetEndDateKey == (receivesNewPlan ? book.userSettings.targetEndDateKey : today.readingDateKey))
+    }
+
+    @MainActor
     @Test("iCloud에서 책을 되찾으면 알림을 다시 맞추고, 읽는 책이 없으면 지운다")
     func restore_refreshesNotifications() async throws {
         let scheduler = NotificationSchedulerSpy()

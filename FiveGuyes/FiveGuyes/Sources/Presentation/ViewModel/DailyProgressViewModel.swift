@@ -87,10 +87,10 @@ final class DailyProgressViewModel {
                 return .popToRoot
             case .completed(let updatedBook):
                 savedBook = updatedBook
-                try await bookCompletionUseCase.completeBook(
-                    id: book.id,
-                    review: ""
-                )
+                guard try await bookCompletionUseCase.completeFinishedBook(id: book.id) else {
+                    showRecordChangedAlert = true
+                    return .none
+                }
                 return .completionCelebration(book: updatedBook)
             case .exceedsTarget:
                 showTargetExceededAlert = true

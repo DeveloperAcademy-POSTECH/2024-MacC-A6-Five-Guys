@@ -37,6 +37,8 @@ struct BookBackupLedger: Codable, Equatable {
     /// 서버에서 받아 저장소에 쓰는 중인 책. 다 쓰고 나서 비운다.
     var applyingIDs: Set<UUID> = []
     var engineState: Data?
+    /// 마지막으로 로그인한 iCloud 계정. 한 번도 로그인하지 않았으면 nil이다.
+    private var accountID: String?
     /// 서버에 있는 책이 마지막으로 저장된 시각. 다른 기기가 올린 책도 포함한다.
     var lastBackupDate: Date?
     var hasCompletedInitialFetch = false
@@ -215,6 +217,15 @@ struct BookBackupLedger: Codable, Equatable {
         guard let entry = entries[id] else { return }
         entries[id]?.systemFields = nil
         entries[id]?.needsUpload = entry.hasUnsentUserEdit
+    }
+
+    /// 지운 표시는 그때의 계정에만 보낸다. 다른 계정에 보내면 그 계정에 백업한 같은 책을 지운다.
+    mutating func changeAccount(to accountID: String) {
+        if let previousID = self.accountID, previousID != accountID {
+            deletedIDs.forEach { entries[$0] = nil }
+            deletedIDs = []
+        }
+        self.accountID = accountID
     }
 
     /// 계정이 바뀌거나 서버의 백업이 통째로 없어졌다. 기기의 책을 모두 다시 맞출 대상으로 둔다.

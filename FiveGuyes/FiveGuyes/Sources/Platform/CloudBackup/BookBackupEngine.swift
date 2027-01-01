@@ -33,7 +33,7 @@ enum BookBackupEngineEvent: Sendable {
 
     case stateUpdated(Data)
     /// 로그인했거나 다른 계정으로 바뀌었다. 엔진은 대기 목록과 가져온 위치를 비운 상태다.
-    case accountChanged
+    case accountChanged(accountID: String)
     case signedOut
     case fetched(records: [BookBackupRecord], deletedIDs: [UUID])
     case zoneDeleted(isPurged: Bool)

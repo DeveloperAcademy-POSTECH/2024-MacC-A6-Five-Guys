@@ -67,6 +67,8 @@ final class FakeBackupEngine: BookBackupEngine {
     private var sequence = 0
     private var needsSignIn = false
 
+    static let accountID = "내 계정"
+
     init(server: FakeBackupServer) {
         self.server = server
     }
@@ -165,16 +167,16 @@ final class FakeBackupEngine: BookBackupEngine {
     }
 
     /// 다른 계정으로 바꾼다. 엔진은 대기 목록과 가져온 위치를 비운다.
-    func switchAccount() {
+    func switchAccount(to accountID: String = "다른 계정") {
         pending = [:]
         sequence = 0
-        handler?.handle(.accountChanged)
+        handler?.handle(.accountChanged(accountID: accountID))
     }
 
     private func signInIfNeeded() {
         guard needsSignIn else { return }
         needsSignIn = false
-        switchAccount()
+        switchAccount(to: Self.accountID)
     }
 }
 

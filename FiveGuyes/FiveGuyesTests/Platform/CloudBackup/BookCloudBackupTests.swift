@@ -126,6 +126,23 @@ struct BookCloudBackupTests {
         #expect(device.ledgerStore.ledger.deletedIDs.isEmpty)
     }
 
+    @Test("서버에 알리지 못한 삭제는 같은 계정으로 다시 로그인하면 보내고, 다른 계정에는 보내지 않는다", arguments: [true, false])
+    func unsentDeletion_isSentOnlyToSameAccount(returnsToSameAccount: Bool) async throws {
+        // 다른 계정에도 같은 책이 백업되어 있다.
+        let book = CloudBackupFixture.book()
+        let device = try BackupTestDevice(server: server, books: [book])
+        await device.sync()
+
+        device.engine.emit(.signedOut)
+        try await device.repo.deleteBook(by: book.id)
+        device.engine.switchAccount(to: returnsToSameAccount ? FakeBackupEngine.accountID : "다른 계정")
+        await device.sync()
+
+        #expect(server.records.isEmpty == returnsToSameAccount)
+        #expect(try device.books().isEmpty == returnsToSameAccount)
+        #expect(device.ledgerStore.ledger.deletedIDs.isEmpty)
+    }
+
     @Test("지우지 못한 책은 서버에서도 지우지 않는다")
     func failedDeletion_isCancelled() async throws {
         let device = try BackupTestDevice(server: server, books: [CloudBackupFixture.book()])

@@ -418,8 +418,9 @@ extension BookCloudBackup: BookBackupEngineHandling {
             guard !didFailToApply else { return }
             ledger.engineState = state
             saveLedger()
-        case .accountChanged:
+        case .accountChanged(let accountID):
             isAccountAvailable = true
+            ledger.changeAccount(to: accountID)
             ledger.hasCompletedInitialFetch = false
             ledger.lastBackupDate = nil
             uploadAllAgain()

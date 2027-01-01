@@ -250,6 +250,7 @@ final class DailyReadingUseCaseStub: DailyReadingUsing {
 @MainActor
 final class BookCompletionUseCaseStub: BookCompletionUsing {
     var completeBookError: Error?
+    var completeFinishedBookResult = true
     var updateCompletionReviewError: Error?
     var completeBookDelayNanoseconds: UInt64 = 0
     var updateCompletionReviewDelayNanoseconds: UInt64 = 0
@@ -275,6 +276,11 @@ final class BookCompletionUseCaseStub: BookCompletionUsing {
             try? await Task.sleep(nanoseconds: completeBookDelayNanoseconds)
         }
         if let completeBookError { throw completeBookError }
+    }
+
+    func completeFinishedBook(id: UUID) async throws -> Bool {
+        try await completeBook(id: id, review: "")
+        return completeFinishedBookResult
     }
 
     func endOverdueBook(id: UUID) async throws {

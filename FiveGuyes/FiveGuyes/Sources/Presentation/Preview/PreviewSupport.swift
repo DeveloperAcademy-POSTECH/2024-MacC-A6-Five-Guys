@@ -143,6 +143,11 @@ final class PreviewBookUseCaseStub: ReadingLibraryUsing,
         return .recorded(updatedBook: book)
     }
 
+    func completeFinishedBook(id: UUID) async throws -> Bool {
+        try await completeBook(id: id, review: "")
+        return true
+    }
+
     func endOverdueBook(id: UUID) async throws {
         try await completeBook(id: id, review: "")
     }

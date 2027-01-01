@@ -312,7 +312,7 @@ struct BookCloudBackupConflictTests {
         await pad.sync()
         #expect(server.records[book.id] == nil)
 
-        phone.engine.switchAccount()
+        phone.engine.switchAccount(to: FakeBackupEngine.accountID)
         await phone.sync()
 
         #expect(try phone.book(book.id) != nil)
