@@ -431,4 +431,45 @@ extension ReadingScheduleCalculatorTests {
         #expect(result.dailyReadingRecords["2025-01-09"]?.pagesRead == 60)
         #expect(result.dailyReadingRecords["2025-01-10"]?.pagesRead == 20)
     }
+
+    @Test("remainingPlan - 오늘부터 종료일까지 모두 이미 읽은 날이면 남은 날이 없다", arguments: [(10, 0), (11, 1)])
+    func remainingPlan_onlyReadDaysRemain_hasNoRemainingDays(endDay: Int, expectedDays: Int) {
+        // 서울에서 1월 10일을 기록하고 서쪽으로 이동해, 오늘이 된 1월 9일도 기록한 상황
+        let plan = remainingPlanAfterMovingWest(endDay: endDay, pagesReadToday: 30)
+
+        #expect(plan == RemainingReadingPlan(days: expectedDays, pagesPerDay: expectedDays * 70))
+    }
+
+    @Test("remainingPlan - 읽지 않은 날을 모두 쉬는 날로 고르면 남은 날이 없다", arguments: [(false, 1), (true, 0)])
+    func remainingPlan_onlyReadAndRestDaysRemain_hasNoRemainingDays(restsToday: Bool, expectedDays: Int) {
+        let plan = remainingPlanAfterMovingWest(endDay: 10, pagesReadToday: 0, restsToday: restsToday)
+
+        #expect(plan == RemainingReadingPlan(days: expectedDays, pagesPerDay: expectedDays * 70))
+    }
+
+    private func remainingPlanAfterMovingWest(
+        endDay: Int,
+        pagesReadToday: Int,
+        restsToday: Bool = false
+    ) -> RemainingReadingPlan {
+        let today = makeDate("2025-01-09")
+
+        return calculator.remainingPlan(
+            settings: makeSettings(
+                targetEndPage: 100,
+                startDate: makeDate("2025-01-08"),
+                targetEndDate: makeDate("2025-01-\(endDay)"),
+                excludedReadingDays: restsToday ? [today] : []
+            ),
+            progress: FGReadingProgress(
+                dailyReadingRecords: [
+                    "2025-01-09": ReadingRecord(targetPages: 30, pagesRead: pagesReadToday),
+                    "2025-01-10": ReadingRecord(targetPages: 30, pagesRead: 30)
+                ],
+                lastReadDate: today,
+                lastReadPage: 30
+            ),
+            today: today
+        )
+    }
 }

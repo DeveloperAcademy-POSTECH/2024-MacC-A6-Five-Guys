@@ -197,7 +197,7 @@ struct ReadingScheduleCalculator {
 
         do {
             let newSegment = try makeScheduleSegment(
-                settings: excludingReadDays(settings: settings, progress: progress, from: nextDay),
+                settings: distributionSettings(settings: settings, progress: progress, from: nextDay),
                 startDate: nextDay,
                 startPageExclusive: progress.lastReadPage,
                 activeTimeZoneID: activeTimeZoneID
@@ -248,7 +248,7 @@ struct ReadingScheduleCalculator {
 
         do {
             let newSegment = try makeScheduleSegment(
-                settings: excludingReadDays(settings: settings, progress: progress, from: today),
+                settings: distributionSettings(settings: settings, progress: progress, from: today),
                 startDate: today,
                 startPageExclusive: progress.lastReadPage,
                 activeTimeZoneID: activeTimeZoneID
@@ -304,7 +304,7 @@ struct ReadingScheduleCalculator {
         let remainingDays = (try? dateMath.validDays(
             from: firstDate,
             to: settings.targetEndDate,
-            excluding: excludingReadDays(settings: settings, progress: progress, from: firstDate).excludedReadingDays
+            excluding: excludingReadDays(settings: settings, progress: progress).excludedReadingDays
         )) ?? 0
         let remainingPages = settings.targetEndPage - max(progress.lastReadPage, settings.startPage - 1)
 
@@ -321,22 +321,29 @@ struct ReadingScheduleCalculator {
     /// 이미 읽은 날에는 분량을 배정하지 않도록 쉬는 날에 더합니다.
     ///
     /// 시간대가 바뀌어 오늘이 전날로 돌아가면 나눌 기간 안에 이미 읽은 날이 있을 수 있습니다.
-    /// 남은 날이 모두 이미 읽은 날이면 나눌 날이 없어 기록을 저장할 수 없으므로, 설정을 그대로 씁니다.
-    private func excludingReadDays(
-        settings: FGUserSetting,
-        progress: FGReadingProgress,
-        from startDate: Date
-    ) -> FGUserSetting {
+    private func excludingReadDays(settings: FGUserSetting, progress: FGReadingProgress) -> FGUserSetting {
         let readDayKeys = progress.dailyReadingRecords
             .filter { $0.value.pagesRead > 0 }
             .map { ReadingDateKey.fromStoredKey($0.key) }
-        let adjusted = FGUserSetting(
+
+        return FGUserSetting(
             startPage: settings.startPage,
             targetEndPage: settings.targetEndPage,
             startDateKey: settings.startDateKey,
             targetEndDateKey: settings.targetEndDateKey,
             excludedReadingDayKeys: Array(Set(settings.excludedReadingDayKeys + readDayKeys))
         )
+    }
+
+    /// 분량을 나눌 때 쓸 설정. 이미 읽은 날을 뺍니다.
+    ///
+    /// 남은 날이 모두 이미 읽은 날이면 나눌 날이 없어 기록을 저장할 수 없으므로, 설정을 그대로 씁니다.
+    private func distributionSettings(
+        settings: FGUserSetting,
+        progress: FGReadingProgress,
+        from startDate: Date
+    ) -> FGUserSetting {
+        let adjusted = excludingReadDays(settings: settings, progress: progress)
         let unreadDays = try? dateMath.validDays(
             from: startDate,
             to: settings.targetEndDate,

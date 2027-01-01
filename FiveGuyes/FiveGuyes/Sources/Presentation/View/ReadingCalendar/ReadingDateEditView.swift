@@ -254,7 +254,7 @@ struct ReadingDateEditView: View {
         case .periodIncomplete:
             planGuideText("목표기간을 선택해주세요")
         case .noRemainingDays:
-            planGuideText("남은 날이 없어요. 종료일을 늘려주세요")
+            planGuideText("읽을 날이 없어요. 종료일을 미뤄주세요")
         case .ready(let pagesPerDay):
             HStack(spacing: 8) {
                 Text("매일")
@@ -277,7 +277,9 @@ struct ReadingDateEditView: View {
 
     private func restDaySelectionText() -> some View {
         HStack(alignment: .top) {
-            Text("쉬는 날을 다시 설정할 수 있어요!\n건너뛰어도 괜찮아요")
+            Text(viewModel.planStatus == .noRemainingDays
+                ? "읽을 날이 없어요.\n쉬는 날을 줄여주세요"
+                : "쉬는 날을 다시 설정할 수 있어요!\n건너뛰어도 괜찮아요")
             Spacer()
         }
     }
