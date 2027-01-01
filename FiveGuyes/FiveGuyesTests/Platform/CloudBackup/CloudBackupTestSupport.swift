@@ -100,7 +100,8 @@ final class FakeBackupEngine: BookBackupEngine {
         isAvailable
     }
 
-    func fetchChanges() async throws {
+    /// 가져오기만 한다. 보내는 시점은 테스트가 `send()`로 정한다.
+    func syncNow() async throws {
         guard isRunning else { return }
         if let fetchError { throw fetchError }
         signInIfNeeded()

@@ -26,6 +26,7 @@ final class CloudKitBookBackupEngine: BookBackupEngine {
     private let container: CKContainer
     private let logger = Logger(subsystem: "FiveGuyes", category: "CloudBackup")
     private var engine: CKSyncEngine?
+    private var latestState: CKSyncEngine.State.Serialization?
     private weak var handler: (any BookBackupEngineHandling)?
 
     /// iCloud 권한 없이 서명한 앱에서 `CKContainer`를 만들면 앱이 종료된다.
@@ -40,22 +41,26 @@ final class CloudKitBookBackupEngine: BookBackupEngine {
 
     func start(state: Data?, handler: any BookBackupEngineHandling) {
         self.handler = handler
-        let serialization = state.flatMap {
+        latestState = state.flatMap {
             try? JSONDecoder().decode(CKSyncEngine.State.Serialization.self, from: $0)
         }
-        engine = CKSyncEngine(
-            CKSyncEngine.Configuration(
-                database: container.privateCloudDatabase,
-                stateSerialization: serialization,
-                delegate: self
-            )
+        engine = makeEngine(automaticallySync: true)
+    }
+
+    private func makeEngine(automaticallySync: Bool) -> CKSyncEngine {
+        var configuration = CKSyncEngine.Configuration(
+            database: container.privateCloudDatabase,
+            stateSerialization: latestState,
+            delegate: self
         )
+        configuration.automaticallySync = automaticallySync
+        return CKSyncEngine(configuration)
     }
 
     func stop() {
         let stoppedEngine = engine
         engine = nil
-        Task { await stoppedEngine?.cancelOperations() }
+        Task.detached { await stoppedEngine?.cancelOperations() }
     }
 
     func createZone() {
@@ -69,8 +74,41 @@ final class CloudKitBookBackupEngine: BookBackupEngine {
         engine?.state.add(pendingRecordZoneChanges: changes)
     }
 
-    func fetchChanges() async throws {
-        try await engine?.fetchChanges()
+    /// 자동 엔진은 푸시를 받은 뒤에만 서버에 묻고, 보내다 충돌하면 다음 전송을 한참 미룬다.
+    /// 그래서 잠시 수동 엔진으로 바꿔 바로 주고받고, 푸시와 백그라운드 전송을 맡는 자동 엔진으로 되돌린다.
+    ///
+    /// 이벤트를 처리하다 만든 Task에서 엔진을 부르면 `CKSyncEngine`이 앱을 종료하므로 detached로 실행한다.
+    func syncNow() async throws {
+        try await Task.detached { try await self.syncWithManualEngine() }.value
+    }
+
+    private func syncWithManualEngine() async throws {
+        await replaceEngine(automaticallySync: false)
+        guard let manualEngine = engine else { return }
+
+        let result: Result<Void, any Error>
+        do {
+            try await manualEngine.fetchChanges()
+            result = .success(())
+        } catch {
+            result = .failure(error)
+        }
+        // 보내지 못한 책은 이벤트로 알린다.
+        try? await manualEngine.sendChanges()
+
+        if engine === manualEngine {
+            await replaceEngine(automaticallySync: true)
+        }
+        try result.get()
+    }
+
+    private func replaceEngine(automaticallySync: Bool) async {
+        guard let oldEngine = engine else { return }
+        let newEngine = makeEngine(automaticallySync: automaticallySync)
+        newEngine.state.add(pendingDatabaseChanges: oldEngine.state.pendingDatabaseChanges)
+        newEngine.state.add(pendingRecordZoneChanges: oldEngine.state.pendingRecordZoneChanges)
+        engine = newEngine
+        await oldEngine.cancelOperations()
     }
 
     func isAccountAvailable() async -> Bool {
@@ -149,6 +187,7 @@ extension CloudKitBookBackupEngine: CKSyncEngineDelegate {
 
         switch event {
         case .stateUpdate(let update):
+            latestState = update.stateSerialization
             guard let state = try? JSONEncoder().encode(update.stateSerialization) else { return }
             handler?.handle(.stateUpdated(state))
         case .accountChange(let change):

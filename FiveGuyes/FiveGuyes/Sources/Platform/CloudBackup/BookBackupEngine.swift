@@ -49,7 +49,8 @@ protocol BookBackupEngine: AnyObject {
     func stop()
     func createZone()
     func enqueue(saving: [UUID], deleting: [UUID])
-    func fetchChanges() async throws
+    /// 서버의 변경을 모두 가져온 뒤 대기 중인 변경을 보낸다. 가져오지 못했을 때만 오류를 던진다.
+    func syncNow() async throws
     func isAccountAvailable() async -> Bool
 }
 

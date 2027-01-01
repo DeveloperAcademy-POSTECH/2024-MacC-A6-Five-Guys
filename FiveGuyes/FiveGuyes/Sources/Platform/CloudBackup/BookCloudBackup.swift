@@ -120,7 +120,7 @@ final class BookCloudBackup {
             }
 
             do {
-                try await engine.fetchChanges()
+                try await engine.syncNow()
                 if !didFailToApply {
                     ledger.hasCompletedInitialFetch = true
                     saveLedger()
@@ -265,6 +265,8 @@ final class BookCloudBackup {
         }
         if isRecordMissing {
             enqueueUnsent()
+        }
+        if isRecordMissing || !conflicts.isEmpty {
             Task { await fetchChanges() }
         }
     }
