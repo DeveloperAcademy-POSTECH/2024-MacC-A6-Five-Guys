@@ -176,6 +176,67 @@ struct BookCloudBackupBackgroundTests {
         #expect(!device.backgroundTime.isHeld)
     }
 
+    @Test("하던 동기화가 수정을 보내지 못하고 끝나면 앱을 열 때 바로 다시 올린다")
+    func refreshJoiningSync_uploadsLeftover() async throws {
+        let device = try await makeSyncedDevice()
+        let (gate, openGate) = AsyncStream.makeStream(of: Void.self)
+        var syncCount = 0
+        device.engine.whileSyncing = {
+            syncCount += 1
+            guard syncCount > 1 else {
+                for await _ in gate {}
+                return
+            }
+            await device.engine.send()
+        }
+        try await device.editReview(book.id, "나가는 순간")
+        device.backup.uploadBeforeSuspension()
+        while syncCount < 1 { await Task.yield() }
+        device.backgroundTime.expire()
+
+        let refresh = Task { await device.backup.refresh() }
+        for _ in 0..<20 { await Task.yield() }
+        openGate.finish()
+        await refresh.value
+
+        #expect(try server.payload(of: book.id)?.review == "나가는 순간")
+        #expect(syncCount == 2)
+    }
+
+    @Test("하던 동기화가 끝나지 않아도 로그아웃을 확인하면 바로 반납한다")
+    func signedOutDuringSync_releasesTimeImmediately() async throws {
+        let device = try await makeSyncedDevice()
+        let (gate, openGate) = AsyncStream.makeStream(of: Void.self)
+        var isSyncing = false
+        device.engine.whileSyncing = {
+            isSyncing = true
+            for await _ in gate {}
+        }
+        let refresh = Task { await device.backup.refresh() }
+        while !isSyncing { await Task.yield() }
+
+        device.engine.isAvailable = false
+        try await device.editReview(book.id, "나가는 순간")
+        device.backup.uploadBeforeSuspension()
+        await device.backgroundTime.waitUntilReturned()
+
+        #expect(device.backgroundTime.beginCount == 1)
+        openGate.finish()
+        await refresh.value
+    }
+
+    @Test("계정을 확인하는 중에 로그아웃하면 늦게 온 답으로 되돌리지 않는다")
+    func signedOutWhileChecking_isKept() async throws {
+        let device = try await makeSyncedDevice()
+        try await device.editReview(book.id, "나가는 순간")
+        device.engine.whileCheckingAccount = { device.engine.emit(.signedOut) }
+        device.backup.uploadBeforeSuspension()
+        await device.backgroundTime.waitUntilReturned()
+        for _ in 0..<20 { await Task.yield() }
+
+        #expect(device.backup.status.problem == .accountUnavailable)
+    }
+
     @Test("올리는 중에 백업을 끄거나 로그아웃하면 바로 반납한다", arguments: Interruption.allCases)
     func interruption_releasesTimeImmediately(interruption: Interruption) async throws {
         let device = try await makeSyncedDevice()

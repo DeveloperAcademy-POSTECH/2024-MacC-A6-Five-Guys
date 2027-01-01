@@ -381,9 +381,12 @@ extension BookCloudBackup: CloudBackupManaging {
     func refresh() async {
         guard settingsStore.fetchCloudBackupEnabled() else { return }
 
-        isAccountAvailable = await engine.isAccountAvailable()
+        let isAccountAvailable = await engine.isAccountAvailable()
+        // 취소된 뒤의 답은 그사이 받은 로그아웃보다 오래된 것일 수 있다.
+        guard !Task.isCancelled else { return }
+        self.isAccountAvailable = isAccountAvailable
         publishStatus()
-        guard isAccountAvailable, settingsStore.fetchCloudBackupEnabled(), !Task.isCancelled else { return }
+        guard isAccountAvailable, settingsStore.fetchCloudBackupEnabled() else { return }
 
         hasRetriedZoneCreation = false
         if didFailToApply {
@@ -392,7 +395,13 @@ extension BookCloudBackup: CloudBackupManaging {
         } else {
             enqueueUnsent()
         }
+        let isJoining = fetchTask != nil
         await fetchChanges()
+        // 이미 하고 있던 동기화는 방금 고친 책을 보내지 않고 끝날 수 있다.
+        if isJoining, hasUnsentChange, !Task.isCancelled {
+            enqueueUnsent()
+            await fetchChanges()
+        }
     }
 
     /// 자동 엔진은 변경을 조금 뒤에 보내므로, 그 전에 iOS가 앱을 멈추면 다음에 열 때까지 올라가지 않는다.
@@ -409,10 +418,8 @@ extension BookCloudBackup: CloudBackupManaging {
         backgroundUpload = Task {
             repeat {
                 didChangeDuringUpload = false
-                // 이미 하고 있던 동기화는 방금 고친 책을 보내지 않고 끝날 수 있다.
-                await fetchTask?.value
-                if hasUnsentChange, !Task.isCancelled { await refresh() }
-            } while didChangeDuringUpload && !Task.isCancelled
+                await refresh()
+            } while didChangeDuringUpload && hasUnsentChange && !Task.isCancelled
 
             // 취소됐으면 이미 반납했고, 그 뒤 새로 시작한 업로드가 있을 수 있다.
             if !Task.isCancelled { finishBackgroundUpload() }

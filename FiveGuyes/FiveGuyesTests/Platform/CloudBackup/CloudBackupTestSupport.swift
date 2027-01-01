@@ -62,6 +62,8 @@ final class FakeBackupEngine: BookBackupEngine {
     var fetchError: Error?
     /// 가져온 뒤 `syncNow()`가 끝나기 전에 할 일
     var whileSyncing: (() async throws -> Void)?
+    /// 계정을 확인해 답을 정한 뒤 돌려주기 전에 할 일
+    var whileCheckingAccount: (() -> Void)?
     private(set) var isRunning = false
     private(set) var createZoneCount = 0
     private weak var handler: (any BookBackupEngineHandling)?
@@ -101,7 +103,9 @@ final class FakeBackupEngine: BookBackupEngine {
     }
 
     func isAccountAvailable() async -> Bool {
-        isAvailable
+        let answer = isAvailable
+        whileCheckingAccount?()
+        return answer
     }
 
     /// 가져오기만 한다. 보내는 시점은 테스트가 `send()`로 정한다.

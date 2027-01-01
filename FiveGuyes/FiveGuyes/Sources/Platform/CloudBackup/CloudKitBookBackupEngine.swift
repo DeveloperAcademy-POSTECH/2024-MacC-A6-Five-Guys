@@ -94,17 +94,25 @@ final class CloudKitBookBackupEngine: BookBackupEngine {
         } catch {
             result = .failure(error)
         }
-        let isOffline = if case .failure(let error as CKError) = result { error.code == .networkUnavailable } else { false }
+        var isOffline = if case .failure(let error) = result { Self.isOfflineError(error) } else { false }
 
         // 보내다 충돌하면 다시 보낼 것이 생기므로 한 번 더 보낸다. 보내지 못한 책은 이벤트로 알린다.
         // 오프라인이면 보내 봐야 실패하므로 바로 끝내고, 연결된 뒤 자동 엔진이 보내게 둔다.
         for _ in 0..<2 where !isOffline && engine === manualEngine && !manualEngine.state.pendingRecordZoneChanges.isEmpty {
-            try? await manualEngine.sendChanges()
+            do {
+                try await manualEngine.sendChanges()
+            } catch {
+                isOffline = Self.isOfflineError(error)
+            }
         }
         if engine === manualEngine {
             await replaceEngine(automaticallySync: true)
         }
         try result.get()
+    }
+
+    private static func isOfflineError(_ error: any Error) -> Bool {
+        (error as? CKError)?.code == .networkUnavailable
     }
 
     /// 보내던 것의 결과를 받은 뒤 바꾼다. 결과를 놓치면 이미 끝난 삭제를 다시 보내 다른 기기의 기록을 지울 수 있다.
