@@ -93,7 +93,7 @@ struct ReadingDateProviderTests {
         #expect(logger.events == [.todayHeld(daysHeld: 1), .todayHeld(daysHeld: 2)])
     }
 
-    @Test("사흘 넘게 돌아가면 기기 날짜를 고친 것으로 보고 기기 날짜를 따른다")
+    @Test("사흘 이상 돌아가면 기기 날짜를 고친 것으로 보고 기기 날짜를 따른다")
     func todayIsNotHeldBeyondLimit() {
         let store = LatestReadingDayStoreSpy(latestDayKey: "2027-01-13")
         let logger = AnalyticsEventLoggerSpy()
@@ -101,6 +101,18 @@ struct ReadingDateProviderTests {
 
         #expect(key(provider.today(), seoul) == "2027-01-10")
         #expect(store.latestDayKey() == "2027-01-10")
+        #expect(logger.events.isEmpty)
+    }
+
+    @Test("자정이 없는 서머타임 전환일에도 사흘 돌아가면 붙잡지 않는다")
+    func todayIsNotHeldBeyondLimitOnDayWithoutMidnight() {
+        let santiago = Self.calendar("America/Santiago")
+        let store = LatestReadingDayStoreSpy(latestDayKey: "2027-09-08")
+        let logger = AnalyticsEventLoggerSpy()
+        // 산티아고 2027년 9월 5일 12:00. 이날은 01:00에 시작한다.
+        let provider = makeProvider(now: "2027-09-05T15:00:00Z", calendar: santiago, store: store, logger: logger)
+
+        #expect(key(provider.today(), santiago) == "2027-09-05")
         #expect(logger.events.isEmpty)
     }
 

@@ -50,7 +50,7 @@ struct ReadingLibraryUseCase: ReadingLibraryUsing {
     func fetchLibrarySnapshot() async throws -> ReadingLibrarySnapshot {
         let readingBooks = try await fetchReadingBooksUseCase.execute()
         let completedBooks = try await fetchCompletedBooksUseCase.execute()
-        noteLatestReadDay(in: readingBooks)
+        seedLatestDayOnce(from: readingBooks)
 
         return ReadingLibrarySnapshot(
             readingBooks: readingBooks,
@@ -63,8 +63,10 @@ struct ReadingLibraryUseCase: ReadingLibraryUsing {
     }
 
     /// 이 규칙이 없던 버전에서 남긴 기록도 "이미 지낸 날"로 센다. 읽은 쪽이 있는 날만 본다.
-    private func noteLatestReadDay(in books: [FGUserBook]) {
-        guard let latestDayStore else { return }
+    /// 그 뒤의 기록은 `today()`가 이미 기억한 날에 남는다. 매번 다시 찾으면 `today()`가 버린 앞선 날이 되살아나므로 한 번만 한다.
+    private func seedLatestDayOnce(from books: [FGUserBook]) {
+        guard let latestDayStore, !latestDayStore.hasSeededFromRecords() else { return }
+        latestDayStore.markSeededFromRecords()
         let latestReadKey = books
             .flatMap { $0.readingProgress.dailyReadingRecords }
             .filter { $0.value.pagesRead > 0 }

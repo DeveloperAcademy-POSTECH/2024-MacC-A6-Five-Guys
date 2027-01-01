@@ -63,12 +63,19 @@ struct DefaultReadingDateProvider: ReadingDateProviding {
               let latestKey = ReadingDateKey(parsing: rawKey, calendar: calendar),
               latestKey > deviceKey,
               let latestDate = latestKey.toDate(calendar: calendar),
-              let deviceDate = deviceKey.toDate(calendar: calendar),
-              let daysHeld = calendar.dateComponents([.day], from: deviceDate, to: latestDate).day,
+              let daysHeld = Self.days(from: deviceKey, to: latestKey),
               (1...Self.maxHeldDays).contains(daysHeld) else {
             return nil
         }
         return HeldDay(key: latestKey, date: latestDate, daysHeld: daysHeld)
+    }
+
+    /// 두 날짜 키 사이의 날수. 자정이 없는 서머타임 전환일에도 하루가 빠지지 않게 UTC로 셉니다.
+    private static func days(from start: ReadingDateKey, to end: ReadingDateKey) -> Int? {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = .gmt
+        guard let startDate = start.toDate(calendar: utc), let endDate = end.toDate(calendar: utc) else { return nil }
+        return utc.dateComponents([.day], from: startDate, to: endDate).day
     }
 
     /// 같은 상황(기기 날짜와 붙잡은 날의 짝)은 한 번만 남깁니다.

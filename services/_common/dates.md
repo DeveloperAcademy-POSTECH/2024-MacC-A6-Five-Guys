@@ -25,7 +25,7 @@
 
 - 달력 날짜를 `Date`로 들지 않는다. 읽는 시간대에 따라 날짜가 바뀐다. 독서 기록일·설정일·오늘은 `ReadingDateKey`로 다루고 비교한다.
 - 외부가 주는 날짜 문자열은 Platform 규칙을 따른다 ([Platform](architecture.md#platform)).
-- 오늘은 `ReadingDateProviding.today()` 한 곳에서만 얻는다. 기기 시간으로 오늘을 따로 계산하지 않는다. 시간대를 서쪽으로 옮겨도 이 값은 앞으로 돌아가지 않는다.
+- 오늘은 `ReadingDateProviding.today()` 한 곳에서만 얻는다. 기기 시간으로 오늘을 따로 계산하지 않는다. 시간대를 서쪽으로 옮겨도 이 값은 앞으로 돌아가지 않는다. 사흘 이상 돌아가면 기기 날짜를 따른다.
 - 하루 경계는 `DayBoundaryProviding` 한 곳에서만 정한다. 하루 경계를 맞추려고 시(hour) 단위로 보정하는 코드를 다른 곳에 두지 않는다.
 - 화면 표기 포맷은 `Shared/Extensions/Foundation/Date+Extension.swift`에 모은다. View에서 `DateFormatter`를 직접 만들지 않는다.
 - 날짜 계산·버킷팅은 `Calendar.app`(기기 시간대)을 쓰고, 키 문자열은 `ReadingDateKey`가 `en_US_POSIX`로 만든다.

@@ -195,10 +195,12 @@ final class AnalyticsEventLoggerSpy: AnalyticsEventLogging, @unchecked Sendable 
 final class LatestReadingDayStoreSpy: LatestReadingDayStoring, @unchecked Sendable {
     private let lock = NSLock()
     private var storedLatestDayKey: String?
+    private var storedHasSeededFromRecords: Bool
     private var storedLoggedHeldMark: String?
 
-    init(latestDayKey: String? = nil) {
+    init(latestDayKey: String? = nil, hasSeededFromRecords: Bool = false) {
         storedLatestDayKey = latestDayKey
+        storedHasSeededFromRecords = hasSeededFromRecords
     }
 
     func latestDayKey() -> String? {
@@ -207,6 +209,14 @@ final class LatestReadingDayStoreSpy: LatestReadingDayStoring, @unchecked Sendab
 
     func saveLatestDayKey(_ key: String) {
         lock.withLock { storedLatestDayKey = key }
+    }
+
+    func hasSeededFromRecords() -> Bool {
+        lock.withLock { storedHasSeededFromRecords }
+    }
+
+    func markSeededFromRecords() {
+        lock.withLock { storedHasSeededFromRecords = true }
     }
 
     func loggedHeldMark() -> String? {

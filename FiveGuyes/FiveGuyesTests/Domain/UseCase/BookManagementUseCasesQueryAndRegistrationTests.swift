@@ -33,51 +33,54 @@ extension BookManagementUseCasesTests {
         #expect(snapshot.completedBooks.contains(where: { $0.bookMetaData.title == "완료됨" }))
     }
 
-    @Test("fetchLibrarySnapshot은 읽는 책에서 읽은 쪽이 있는 가장 늦은 날을 지낸 날로 기억한다")
-    func testFetchSnapshotNotesLatestReadDay() async throws {
-        let mockRepo = MockBookRepo()
-        let store = LatestReadingDayStoreSpy(latestDayKey: "2025-01-03")
-        let useCase = makeReadingLibraryUseCase(
-            repo: mockRepo,
-            notificationScheduler: NotificationSchedulerSpy(),
-            latestDayStore: store
-        )
-        let book = createTestBook()
-        let progress = FGReadingProgress(
-            dailyReadingRecords: [
+    @Test("첫 조회는 읽는 책에서 읽은 쪽이 있는 가장 늦은 날을 지낸 날로 기억한다", arguments: [
+        ("2025-01-03", "2025-01-05"), // 기억한 날이 더 이르면 기록을 따른다
+        ("2025-01-09", "2025-01-09"), // 기억한 날이 더 늦으면 되돌리지 않는다
+        ("zzz", "2025-01-05") // 기억한 값을 날짜로 읽을 수 없으면 기록을 따른다
+    ])
+    func testFirstFetchSeedsLatestDay(storedKey: String, expectedKey: String) async throws {
+        let store = LatestReadingDayStoreSpy(latestDayKey: storedKey)
+        let useCase = await makeLibraryUseCase(
+            records: [
                 "2025-01-04": ReadingRecord(targetPages: 40, pagesRead: 40),
                 "2025-01-05": ReadingRecord(targetPages: 50, pagesRead: 50),
                 // 읽지 않은 날과 날짜로 읽을 수 없는 키는 세지 않는다.
                 "2025-01-06": ReadingRecord(targetPages: 60, pagesRead: 0),
                 "٢٠٢٥-٠١-٠٧": ReadingRecord(targetPages: 70, pagesRead: 70)
             ],
-            lastReadDate: makeDate("2025-01-05"),
-            lastReadPage: 50
+            store: store
         )
-        await mockRepo.setBooks([
-            FGUserBook(
-                id: book.id,
-                bookMetaData: book.bookMetaData,
-                userSettings: book.userSettings,
-                readingProgress: progress,
-                completionStatus: book.completionStatus
-            )
-        ])
 
         _ = try await useCase.fetchLibrarySnapshot()
 
-        #expect(store.latestDayKey() == "2025-01-05")
+        #expect(store.latestDayKey() == expectedKey)
+        #expect(store.hasSeededFromRecords())
     }
 
-    @Test("fetchLibrarySnapshot은 기억한 날보다 이른 기록으로 지낸 날을 되돌리지 않는다")
-    func testFetchSnapshotKeepsLaterNotedDay() async throws {
-        let mockRepo = MockBookRepo()
-        let store = LatestReadingDayStoreSpy(latestDayKey: "2025-01-09")
-        let useCase = makeReadingLibraryUseCase(
-            repo: mockRepo,
-            notificationScheduler: NotificationSchedulerSpy(),
-            latestDayStore: store
+    @Test("기기 날짜를 앞으로 돌려 기록했다 되돌리면, 버린 날이 다음 조회에서 되살아나지 않는다", arguments: [true, false])
+    func testRejectedFutureDayDoesNotReturn(hasSeeded: Bool) async throws {
+        // 1월 10일에 기기를 14일로 돌려 기록하고 되돌렸다.
+        let store = LatestReadingDayStoreSpy(latestDayKey: "2025-01-14", hasSeededFromRecords: hasSeeded)
+        let useCase = await makeLibraryUseCase(
+            records: ["2025-01-14": ReadingRecord(targetPages: 40, pagesRead: 40)],
+            store: store
         )
+
+        for day in ["2025-01-10", "2025-01-12"] {
+            _ = try await useCase.fetchLibrarySnapshot()
+            let provider = DefaultReadingDateProvider(
+                dayBoundaryPolicy: DayBoundaryStub(adjustedNowValue: makeDate(day)),
+                latestDayStore: store
+            )
+            #expect(provider.today().readingDateKey.rawValue == day)
+        }
+    }
+
+    private func makeLibraryUseCase(
+        records: [String: ReadingRecord],
+        store: LatestReadingDayStoreSpy
+    ) async -> ReadingLibraryUseCase {
+        let mockRepo = MockBookRepo()
         let book = createTestBook()
         await mockRepo.setBooks([
             FGUserBook(
@@ -85,17 +88,18 @@ extension BookManagementUseCasesTests {
                 bookMetaData: book.bookMetaData,
                 userSettings: book.userSettings,
                 readingProgress: FGReadingProgress(
-                    dailyReadingRecords: ["2025-01-04": ReadingRecord(targetPages: 40, pagesRead: 40)],
-                    lastReadDate: makeDate("2025-01-04"),
-                    lastReadPage: 40
+                    dailyReadingRecords: records,
+                    lastReadDate: makeDate("2025-01-05"),
+                    lastReadPage: 50
                 ),
                 completionStatus: book.completionStatus
             )
         ])
-
-        _ = try await useCase.fetchLibrarySnapshot()
-
-        #expect(store.latestDayKey() == "2025-01-09")
+        return makeReadingLibraryUseCase(
+            repo: mockRepo,
+            notificationScheduler: NotificationSchedulerSpy(),
+            latestDayStore: store
+        )
     }
 
     @Test("책이 없을 때 ReadingLibraryUseCase.fetchLibrarySnapshot은 빈 결과를 반환")
@@ -292,4 +296,10 @@ extension BookManagementUseCasesTests {
 
         #expect(todayProvider.callCount == 1)
     }
+}
+
+private struct DayBoundaryStub: DayBoundaryProviding {
+    let adjustedNowValue: Date
+
+    func adjustedNow() -> Date { adjustedNowValue }
 }

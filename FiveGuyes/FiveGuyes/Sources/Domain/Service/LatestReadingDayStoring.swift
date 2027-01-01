@@ -12,15 +12,19 @@ protocol LatestReadingDayStoring: Sendable {
     func latestDayKey() -> String?
     func saveLatestDayKey(_ key: String)
 
+    /// 이 규칙이 없던 버전의 기록에서 기준을 만들었는지 나타냅니다. 한 번만 만듭니다.
+    func hasSeededFromRecords() -> Bool
+    func markSeededFromRecords()
+
     /// 붙잡힌 오늘을 분석 이벤트로 이미 남긴 상황의 표시입니다.
     func loggedHeldMark() -> String?
     func saveLoggedHeldMark(_ mark: String)
 }
 
 extension LatestReadingDayStoring {
-    /// 기억한 날보다 늦을 때만 바꿉니다.
+    /// 기억한 날보다 늦거나, 기억한 값을 날짜로 읽을 수 없을 때만 바꿉니다.
     func noteDay(_ key: ReadingDateKey) {
-        if let current = latestDayKey(), current >= key.rawValue { return }
+        if let current = latestDayKey().flatMap({ ReadingDateKey(parsing: $0) }), current >= key { return }
         saveLatestDayKey(key.rawValue)
     }
 }
