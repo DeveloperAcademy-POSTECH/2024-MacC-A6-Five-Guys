@@ -19,6 +19,7 @@ final class BookCloudBackup {
     private let repo: any BookBackupRepo
     private let ledgerStore: any BookBackupLedgerStoring
     private let settingsStore: any CloudBackupSettingsStoring
+    private let backgroundTime: any BackgroundTimeProviding
     private let now: () -> Date
     private let logger = Logger(subsystem: "FiveGuyes", category: "CloudBackup")
 
@@ -31,8 +32,16 @@ final class BookCloudBackup {
     private var hasRetriedZoneCreation = false
     private var fetchTask: Task<Void, Never>?
     private var notificationTask: Task<Void, Never>?
+    private var backgroundUpload: Task<Void, Never>?
+    private var endBackgroundTime: (@MainActor () -> Void)?
+    /// 뒤에서 올리는 동안 또 고쳤다.
+    private var didChangeDuringUpload = false
+    private var didTimeExpire = false
 
     private var isAccountAvailable = true
+    private var startedAccountCheck = 0
+    /// 이 번호까지의 계정 확인은 더 새로운 답이나 계정 이벤트가 반영됐으므로, 늦게 온 답을 버린다.
+    private var appliedAccountCheck = 0
     private var isStorageFull = false
     private var isRestoring = false
     private var libraryRevision = 0
@@ -47,12 +56,14 @@ final class BookCloudBackup {
         repo: any BookBackupRepo,
         ledgerStore: any BookBackupLedgerStoring,
         settingsStore: any CloudBackupSettingsStoring,
+        backgroundTime: any BackgroundTimeProviding,
         now: @escaping () -> Date = Date.init
     ) {
         self.engine = engine
         self.repo = repo
         self.ledgerStore = ledgerStore
         self.settingsStore = settingsStore
+        self.backgroundTime = backgroundTime
         self.now = now
         self.ledger = ledgerStore.load()
     }
@@ -130,15 +141,39 @@ final class BookCloudBackup {
             }
             timeLimit.cancel()
             setRestoring(false)
+            // 기다리던 쪽이 먼저 깨어나 끝난 동기화에 합쳐지지 않도록 여기서 비운다.
+            fetchTask = nil
         }
         fetchTask = task
         await task.value
-        fetchTask = nil
     }
 
     private func setRestoring(_ isRestoring: Bool) {
         self.isRestoring = isRestoring
         publishStatus()
+    }
+
+    // MARK: - Background upload
+
+    private var hasUnsentChange: Bool {
+        !ledger.unsentIDs.isEmpty || !ledger.deletedIDs.isEmpty
+    }
+
+    private func finishBackgroundUpload() {
+        endBackgroundTime?()
+        endBackgroundTime = nil
+        backgroundUpload = nil
+    }
+
+    /// 시간이 다 된 직후 다시 요청하면 iOS가 만료를 알리지 않고 앱을 종료할 수 있다. 그때는 다음에 앱을 열거나 나갈 때 올린다.
+    private func uploadIfInBackground() {
+        guard backgroundTime.isInBackground, !didTimeExpire else { return }
+        uploadBeforeSuspension()
+    }
+
+    private func cancelBackgroundUpload() {
+        backgroundUpload?.cancel()
+        finishBackgroundUpload()
     }
 
     // MARK: - Server changes
@@ -281,6 +316,7 @@ final class BookCloudBackup {
     /// 사용자가 iCloud 설정에서 백업을 지웠으므로 다시 올리지 않고 백업을 끈다. 기기의 책은 그대로 둔다.
     private func turnOffAfterPurge() {
         settingsStore.saveCloudBackupEnabled(false)
+        cancelBackgroundUpload()
         engine.stop()
         ledger.forgetServerRecords()
         ledger.engineState = nil
@@ -345,6 +381,7 @@ extension BookCloudBackup: CloudBackupManaging {
                 await refresh()
             }
         } else {
+            cancelBackgroundUpload()
             engine.stop()
             isStorageFull = false
         }
@@ -354,18 +391,63 @@ extension BookCloudBackup: CloudBackupManaging {
     func refresh() async {
         guard settingsStore.fetchCloudBackupEnabled() else { return }
 
-        isAccountAvailable = await engine.isAccountAvailable()
+        startedAccountCheck += 1
+        let check = startedAccountCheck
+        let isAvailable = await engine.isAccountAvailable()
+        guard !Task.isCancelled else { return }
+        if check > appliedAccountCheck {
+            appliedAccountCheck = check
+            isAccountAvailable = isAvailable
+        }
         publishStatus()
+        if !isAccountAvailable { cancelBackgroundUpload() }
         guard isAccountAvailable, settingsStore.fetchCloudBackupEnabled() else { return }
 
         hasRetriedZoneCreation = false
+        if didFailToApply {
+            // 보내던 삭제의 결과를 받기 전에 멈추면, 다시 보내 다른 기기가 되살린 기록을 지울 수 있다.
+            await fetchTask?.value
+            guard await engine.finishSending(), isAccountAvailable, settingsStore.fetchCloudBackupEnabled(), !Task.isCancelled else { return }
+        }
         if didFailToApply {
             engine.stop()
             startEngineIfEnabled()
         } else {
             enqueueUnsent()
         }
+        let isJoining = fetchTask != nil
         await fetchChanges()
+        // 이미 하고 있던 동기화는 방금 고친 책이나 다른 기기의 새 변경을 놓치고 끝날 수 있다. 뒤에서는 올릴 것이 남았을 때만 시간을 더 쓴다.
+        if isJoining, hasUnsentChange || !backgroundTime.isInBackground, isAccountAvailable, !Task.isCancelled {
+            enqueueUnsent()
+            await fetchChanges()
+        }
+    }
+
+    /// 자동 엔진은 변경을 조금 뒤에 보내므로, 그 전에 iOS가 앱을 멈추면 다음에 열 때까지 올라가지 않는다.
+    func uploadBeforeSuspension() {
+        // 올릴 것이 없어 바로 돌아가도, 뒤이어 끝나는 저장이 시간을 요청할 수 있게 먼저 되돌린다.
+        didTimeExpire = false
+        guard hasUnsentChange, isAccountAvailable, settingsStore.fetchCloudBackupEnabled() else { return }
+        guard backgroundUpload == nil else {
+            didChangeDuringUpload = true
+            return
+        }
+
+        endBackgroundTime = backgroundTime.begin { [weak self] in
+            self?.didTimeExpire = true
+            self?.cancelBackgroundUpload()
+        }
+        backgroundUpload = Task {
+            guard !Task.isCancelled else { return }
+            repeat {
+                didChangeDuringUpload = false
+                await refresh()
+            } while didChangeDuringUpload && hasUnsentChange && !Task.isCancelled
+
+            // 취소됐으면 이미 반납했고, 그 뒤 새로 시작한 업로드가 있을 수 있다.
+            if !Task.isCancelled { finishBackgroundUpload() }
+        }
     }
 }
 
@@ -382,6 +464,7 @@ extension BookCloudBackup: BookChangeTracking {
         ledger.recordDeletion(of: id)
         saveLedger()
         engine.enqueue(saving: [], deleting: [id])
+        uploadIfInBackground()
     }
 
     func bookDeletionFailed(id: UUID) {
@@ -407,6 +490,7 @@ extension BookCloudBackup: BookChangeTracking {
         }
         if ledger.unsentIDs.contains(book.id) {
             engine.enqueue(saving: [book.id], deleting: [])
+            uploadIfInBackground()
         }
     }
 }
@@ -420,6 +504,7 @@ extension BookCloudBackup: BookBackupEngineHandling {
             saveLedger()
         case .accountChanged(let accountID):
             isAccountAvailable = true
+            appliedAccountCheck = startedAccountCheck
             ledger.changeAccount(to: accountID)
             ledger.hasCompletedInitialFetch = false
             ledger.lastBackupDate = nil
@@ -428,6 +513,8 @@ extension BookCloudBackup: BookBackupEngineHandling {
             Task { await fetchChanges() }
         case .signedOut:
             isAccountAvailable = false
+            appliedAccountCheck = startedAccountCheck
+            cancelBackgroundUpload()
             ledger.forgetServerRecords()
             saveLedger()
             publishStatus()

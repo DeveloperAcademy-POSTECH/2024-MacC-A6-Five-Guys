@@ -164,7 +164,8 @@ final class AppDependencies {
             ledgerStore: BookBackupLedgerFile(
                 url: .applicationSupportDirectory.appending(path: "CloudBackup/ledger.json")
             ),
-            settingsStore: UserDefaultsCloudBackupSettingsStore()
+            settingsStore: UserDefaultsCloudBackupSettingsStore(),
+            backgroundTime: ApplicationBackgroundTimeProvider()
         )
     }
 

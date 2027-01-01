@@ -48,8 +48,15 @@ struct FiveGuyesApp: App {
                 .modelContainer(container)
         }
         .onChange(of: scenePhase) { _, newPhase in
-            guard newPhase == .active else { return }
-            Task { await dependencies.cloudBackupUseCase.refresh() }
+            switch newPhase {
+            case .active:
+                Task { await dependencies.cloudBackupUseCase.refresh() }
+            case .background:
+                // Task로 미루면 시간을 요청하기 전에 iOS가 앱을 멈출 수 있다.
+                dependencies.cloudBackupUseCase.uploadBeforeSuspension()
+            default:
+                break
+            }
         }
     }
 
