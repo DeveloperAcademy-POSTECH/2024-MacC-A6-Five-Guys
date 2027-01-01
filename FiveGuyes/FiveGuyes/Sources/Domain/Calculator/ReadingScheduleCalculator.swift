@@ -17,6 +17,8 @@ enum ScheduleCalculationError: Error {
     case invalidDateRange
     /// 잘못된 페이지 범위 (startPage > endPage 등)
     case invalidPageRange
+    /// 남은 쪽이 있는데 나눌 날이 없는 경우
+    case noReadingDays
     /// 하위 Calculator에서 발생한 에러를 래핑
     case calculationFailed(underlying: Error)
 }
@@ -197,7 +199,7 @@ struct ReadingScheduleCalculator {
 
         do {
             let newSegment = try makeScheduleSegment(
-                settings: settings,
+                settings: distributionSettings(settings: settings, progress: progress, from: nextDay),
                 startDate: nextDay,
                 startPageExclusive: progress.lastReadPage,
                 activeTimeZoneID: activeTimeZoneID
@@ -248,7 +250,7 @@ struct ReadingScheduleCalculator {
 
         do {
             let newSegment = try makeScheduleSegment(
-                settings: settings,
+                settings: distributionSettings(settings: settings, progress: progress, from: today),
                 startDate: today,
                 startPageExclusive: progress.lastReadPage,
                 activeTimeZoneID: activeTimeZoneID
@@ -277,6 +279,7 @@ struct ReadingScheduleCalculator {
     ///   - today: 오늘 날짜 (이미 보정 완료)
     /// - Returns: 설정 변경이 반영된 FGReadingProgress
     /// - Throws:
+    ///   - `ScheduleCalculationError.noReadingDays`: 남은 쪽이 있는데 읽을 날이 없음
     ///   - `ScheduleCalculationError.calculationFailed`: 재분배 실패
     func rescheduleForSettingsChange(
         newSettings: FGUserSetting,
@@ -284,6 +287,11 @@ struct ReadingScheduleCalculator {
         today: Date,
         activeTimeZoneID: String = ReadingRecord.legacyDefaultTimeZoneID
     ) throws -> FGReadingProgress {
+        let hasRemainingPages = progress.lastReadPage < newSettings.targetEndPage
+        if hasRemainingPages && remainingPlan(settings: newSettings, progress: progress, today: today).days <= 0 {
+            throw ScheduleCalculationError.noReadingDays
+        }
+
         let firstDate = firstRemainingDate(settings: newSettings, progress: progress, today: today)
 
         return try adjustFutureTargets(
@@ -300,10 +308,11 @@ struct ReadingScheduleCalculator {
         progress: FGReadingProgress,
         today: Date
     ) -> RemainingReadingPlan {
+        let firstDate = firstRemainingDate(settings: settings, progress: progress, today: today)
         let remainingDays = (try? dateMath.validDays(
-            from: firstRemainingDate(settings: settings, progress: progress, today: today),
+            from: firstDate,
             to: settings.targetEndDate,
-            excluding: settings.excludedReadingDays
+            excluding: excludingReadDays(settings: settings, progress: progress).excludedReadingDays
         )) ?? 0
         let remainingPages = settings.targetEndPage - max(progress.lastReadPage, settings.startPage - 1)
 
@@ -316,6 +325,42 @@ struct ReadingScheduleCalculator {
     }
 
     // MARK: - Private Helper Methods
+
+    /// 이미 읽은 날에는 분량을 배정하지 않도록 쉬는 날에 더합니다.
+    ///
+    /// 시간대가 바뀌어 오늘이 전날로 돌아가면 나눌 기간 안에 이미 읽은 날이 있을 수 있습니다.
+    private func excludingReadDays(settings: FGUserSetting, progress: FGReadingProgress) -> FGUserSetting {
+        // 일정은 정규 키로 만들므로, 정규 형식이 아닌 옛 키까지 빼면 날 수와 배정이 어긋난다.
+        let readDayKeys = progress.dailyReadingRecords
+            .filter { $0.value.pagesRead > 0 }
+            .compactMap { ReadingDateKey(parsing: $0.key) }
+
+        return FGUserSetting(
+            startPage: settings.startPage,
+            targetEndPage: settings.targetEndPage,
+            startDateKey: settings.startDateKey,
+            targetEndDateKey: settings.targetEndDateKey,
+            excludedReadingDayKeys: Array(Set(settings.excludedReadingDayKeys + readDayKeys))
+        )
+    }
+
+    /// 분량을 나눌 때 쓸 설정. 이미 읽은 날을 뺍니다.
+    ///
+    /// 남은 날이 모두 이미 읽은 날이면 나눌 날이 없어 기록을 저장할 수 없으므로, 설정을 그대로 씁니다.
+    private func distributionSettings(
+        settings: FGUserSetting,
+        progress: FGReadingProgress,
+        from startDate: Date
+    ) -> FGUserSetting {
+        let adjusted = excludingReadDays(settings: settings, progress: progress)
+        let unreadDays = try? dateMath.validDays(
+            from: startDate,
+            to: settings.targetEndDate,
+            excluding: adjusted.excludedReadingDays
+        )
+
+        return (unreadDays ?? 0) > 0 ? adjusted : settings
+    }
 
     /// 남은 쪽을 나누기 시작할 날짜. 오늘 이미 읽었으면 내일부터이고, 시작일보다 빠를 수 없습니다.
     private func firstRemainingDate(
@@ -420,11 +465,12 @@ struct ReadingScheduleCalculator {
         var mergedRecords = base.dailyReadingRecords
         let replacingKey = replacingDate.readingDateKey
 
-        mergedRecords = mergedRecords.filter { key, _ in
-            ReadingDateKey.fromStoredKey(key) < replacingKey
+        // 시간대가 바뀌어 오늘이 전날로 돌아가면 오늘 뒤에도 이미 읽은 기록이 있을 수 있다. 읽은 기록은 지우지 않는다.
+        mergedRecords = mergedRecords.filter { key, record in
+            ReadingDateKey.fromStoredKey(key) < replacingKey || record.pagesRead > 0
         }
 
-        for (key, record) in segment {
+        for (key, record) in segment where mergedRecords[key] == nil {
             mergedRecords[key] = record
         }
 

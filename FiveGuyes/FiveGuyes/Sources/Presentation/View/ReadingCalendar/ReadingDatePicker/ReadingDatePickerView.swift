@@ -18,12 +18,20 @@ struct ReadingDatePickerView: View {
     @State private var toastViewModel = ToastViewModel()
 
     private let calendarCellManager: CalendarCellModel
+    private let hasReadingDays: (ReadingPlanPeriod) -> Bool
 
-    init(today: Date, calendarCalculator: CalendarCalculator = CalendarCalculator(), calendarCellManager: CalendarCellModel) {
+    /// - Parameter hasReadingDays: 고른 기간에 읽을 날이 있는지 판단합니다. 새로 등록하는 책은 읽은 날이 없어 항상 있습니다.
+    init(
+        today: Date,
+        calendarCalculator: CalendarCalculator = CalendarCalculator(),
+        calendarCellManager: CalendarCellModel,
+        hasReadingDays: @escaping (ReadingPlanPeriod) -> Bool = { _ in true }
+    ) {
         self.today = today
 
         self.calendarCalculator = calendarCalculator
         self.calendarCellManager = calendarCellManager
+        self.hasReadingDays = hasReadingDays
     }
 
     var body: some View {
@@ -32,7 +40,13 @@ struct ReadingDatePickerView: View {
                 ForEach(0..<displayedMonths, id: \.self) { monthOffset in
                     let month = calendarCalculator.addMonths(to: today, by: monthOffset)
 
-                    CalendarGridView(month: month, calendarCalculator: calendarCalculator, calendarCellModel: calendarCellManager, toastViewModel: toastViewModel)
+                    CalendarGridView(
+                        month: month,
+                        calendarCalculator: calendarCalculator,
+                        calendarCellModel: calendarCellManager,
+                        toastViewModel: toastViewModel,
+                        hasReadingDays: hasReadingDays
+                    )
                         .padding(.top, 20)
                         .padding(.bottom, 10)
                 }
