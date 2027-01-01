@@ -19,6 +19,16 @@ cp FiveGuyes/Config.xcconfig.example FiveGuyes/Config.xcconfig
 
 `GoogleService-Info.plist`는 `FiveGuyes/FiveGuyes/` 안에 둔다. 초기화 조건과 GA 설정은 `services/analytics/launch-and-ga.md`를 본다.
 
+## iCloud
+
+앱은 iCloud 백업 때문에 iCloud(CloudKit)와 푸시 알림 권한으로 서명한다. 컨테이너는 `iCloud.com.FiveNorms.FiveNorms`다.
+
+- 개인 팀처럼 이 컨테이너를 쓸 수 없는 서명으로 기기에 설치하려면 `Config.xcconfig`에 `ICLOUD_BACKUP = NO`를 넣는다. 권한이 빠지고, 설정 화면의 백업 구역도 숨는다.
+- 권한 없이 서명한 앱이 CloudKit을 부르면 앱이 종료된다. 그래서 `ICLOUD_BACKUP = NO`이거나 서명하지 않는 빌드(`CODE_SIGNING_ALLOWED=NO`)는 Info.plist의 `ICLOUD_BACKUP_CONTAINER`가 비고, 앱은 백업 없이 동작한다.
+- `ModelContainer`를 만들 때는 테스트와 프리뷰에서도 `ModelConfiguration`에 `cloudKitDatabase: .none`을 넣는다. 빼면 권한이 있는 빌드에서 SwiftData가 저장소를 직접 동기화하려다 열지 못한다.
+- 테스트와 프리뷰는 iCloud를 부르지 않는다.
+- Xcode에서 실행한 앱은 Development 환경을, TestFlight와 App Store 앱은 Production 환경을 쓴다. 두 환경의 데이터는 섞이지 않는다. 레코드 형식을 바꾸면 출시 전에 CloudKit Console에서 스키마를 Production에 배포한다. 배포한 필드는 지울 수 없다.
+
 ## Build and Test
 
 ```bash

@@ -90,12 +90,12 @@ custom_rules:
         name: "No Presentation or Infrastructure Import In Domain"
         included:
             - "FiveGuyes/Sources/Domain"
-        regex: "(?m)^[ \\t]*(?:@\\w+\\s+)*(?:(?:public|package|internal|fileprivate|private)\\s+)?import\\s+(?:(?:typealias|struct|class|enum|protocol|let|var|func)\\s+)?(?:SwiftUI|UIKit|SwiftData|Firebase\\w*|UserNotifications)\\b"
+        regex: "(?m)^[ \\t]*(?:@\\w+\\s+)*(?:(?:public|package|internal|fileprivate|private)\\s+)?import\\s+(?:(?:typealias|struct|class|enum|protocol|let|var|func)\\s+)?(?:SwiftUI|UIKit|SwiftData|CloudKit|Firebase\\w*|UserNotifications)\\b"
         excluded_match_kinds:
             - comment
             - doccomment
             - string
-        message: "Domain은 SwiftUI·UIKit·SwiftData·Firebase·UserNotifications를 import하지 않습니다."
+        message: "Domain은 SwiftUI·UIKit·SwiftData·CloudKit·Firebase·UserNotifications를 import하지 않습니다."
         severity: error
 
     presentation_infra_import:
@@ -104,12 +104,12 @@ custom_rules:
             - "FiveGuyes/Sources/Presentation"
         excluded:
             - "FiveGuyes/Sources/Presentation/Preview/"
-        regex: "(?m)^[ \\t]*(?:@\\w+\\s+)*(?:(?:public|package|internal|fileprivate|private)\\s+)?import\\s+(?:(?:typealias|struct|class|enum|protocol|let|var|func)\\s+)?(?:SwiftData|Firebase\\w*|UserNotifications)\\b"
+        regex: "(?m)^[ \\t]*(?:@\\w+\\s+)*(?:(?:public|package|internal|fileprivate|private)\\s+)?import\\s+(?:(?:typealias|struct|class|enum|protocol|let|var|func)\\s+)?(?:SwiftData|CloudKit|Firebase\\w*|UserNotifications)\\b"
         excluded_match_kinds:
             - comment
             - doccomment
             - string
-        message: "Presentation은 Preview를 제외하고 SwiftData·Firebase·UserNotifications를 import하지 않습니다."
+        message: "Presentation은 Preview를 제외하고 SwiftData·CloudKit·Firebase·UserNotifications를 import하지 않습니다."
         severity: error
 
     layer_package_import:

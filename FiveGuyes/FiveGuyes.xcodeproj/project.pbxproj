@@ -34,6 +34,7 @@
 		2621F1482ED46BCE00CC5D72 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				FiveGuyes.entitlements,
 				Info.plist,
 			);
 			target = 26890B902CAE811A008DFF49 /* FiveGuyes */;
@@ -470,6 +471,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "$(ICLOUD_ENTITLEMENTS_$(ICLOUD_BACKUP:default=YES))";
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -481,6 +483,9 @@
 				FIREBASE_ANALYTICS_COLLECTION_ENABLED = NO;
 				FIREBASE_CRASHLYTICS_COLLECTION_ENABLED = NO;
 				GENERATE_INFOPLIST_FILE = YES;
+				ICLOUD_BACKUP_CONTAINER = "$(ICLOUD_CONTAINER_$(ICLOUD_BACKUP:default=YES)_$(CODE_SIGNING_ALLOWED:default=YES))";
+				ICLOUD_CONTAINER_YES_YES = iCloud.com.FiveNorms.FiveNorms;
+				ICLOUD_ENTITLEMENTS_YES = FiveGuyes/FiveGuyes.entitlements;
 				INFOPLIST_FILE = FiveGuyes/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "한입독서";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.books";
@@ -516,6 +521,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "$(ICLOUD_ENTITLEMENTS_$(ICLOUD_BACKUP:default=YES))";
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -527,6 +533,9 @@
 				FIREBASE_ANALYTICS_COLLECTION_ENABLED = YES;
 				FIREBASE_CRASHLYTICS_COLLECTION_ENABLED = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				ICLOUD_BACKUP_CONTAINER = "$(ICLOUD_CONTAINER_$(ICLOUD_BACKUP:default=YES)_$(CODE_SIGNING_ALLOWED:default=YES))";
+				ICLOUD_CONTAINER_YES_YES = iCloud.com.FiveNorms.FiveNorms;
+				ICLOUD_ENTITLEMENTS_YES = FiveGuyes/FiveGuyes.entitlements;
 				INFOPLIST_FILE = FiveGuyes/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "한입독서";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.books";

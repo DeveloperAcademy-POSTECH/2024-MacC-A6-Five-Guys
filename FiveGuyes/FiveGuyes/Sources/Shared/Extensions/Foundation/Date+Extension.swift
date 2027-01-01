@@ -43,6 +43,14 @@ extension Date {
         return formatter.string(from: self)
     }
 
+    /// `M월 d일 오후 h:mm` 형식으로 변환하여 문자열로 반환합니다.
+    func toKoreanDateTimeString() -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "ko_KR")
+        formatter.dateFormat = "M월 d일 a h:mm"
+        return formatter.string(from: self)
+    }
+
     /// 년과 월을 문자로 반환합니다.
     func toYearMonthString() -> String {
         let formatter = Date.FormatStyle()

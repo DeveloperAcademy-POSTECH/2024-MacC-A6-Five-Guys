@@ -261,3 +261,9 @@ struct ReadingTimeZoneProviderStub: ReadingTimeZoneProviding {
         timeZoneID
     }
 }
+
+struct DayBoundaryStub: DayBoundaryProviding {
+    let adjustedNowValue: Date
+
+    func adjustedNow() -> Date { adjustedNowValue }
+}

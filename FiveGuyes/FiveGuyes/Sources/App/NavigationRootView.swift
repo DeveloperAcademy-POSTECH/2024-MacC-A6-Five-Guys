@@ -32,7 +32,10 @@ struct NavigationRootView: View {
 }
 
 #Preview {
-    if let container = try? ModelContainer(for: UserBookSchemaV2.UserBookV2.self) {
+    if let container = try? ModelContainer(
+        for: UserBookSchemaV2.UserBookV2.self,
+        configurations: ModelConfiguration(cloudKitDatabase: .none)
+    ) {
         let dependencies = AppDependencies(modelContainer: container)
         NavigationRootView(appDependencies: dependencies)
             .environment(dependencies)

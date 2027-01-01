@@ -379,7 +379,8 @@ extension NavigationCoordinator {
             MainHomeView(
                 viewModel: MainHomeViewModel(
                     readingLibraryUseCase: appDependencies.readingLibraryUseCase,
-                    homeNotificationUseCase: appDependencies.homeNotificationUseCase
+                    homeNotificationUseCase: appDependencies.homeNotificationUseCase,
+                    cloudBackupUseCase: appDependencies.cloudBackupUseCase
                 )
             )
         case .notiSetting(book: let book):
@@ -387,6 +388,9 @@ extension NavigationCoordinator {
                 userBook: book,
                 viewModel: NotiSettingViewModel(
                     notificationSettingUseCase: appDependencies.notificationSettingUseCase
+                ),
+                cloudBackupViewModel: CloudBackupSettingViewModel(
+                    cloudBackupUseCase: appDependencies.cloudBackupUseCase
                 )
             )
         case .bookSettingsManager:

@@ -297,9 +297,3 @@ extension BookManagementUseCasesTests {
         #expect(todayProvider.callCount == 1)
     }
 }
-
-private struct DayBoundaryStub: DayBoundaryProviding {
-    let adjustedNowValue: Date
-
-    func adjustedNow() -> Date { adjustedNowValue }
-}

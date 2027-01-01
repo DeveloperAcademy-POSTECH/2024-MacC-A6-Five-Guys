@@ -279,7 +279,8 @@ struct NavigationCoordinatorTests {
         let library = ReadingLibraryUseCaseStub(readingBooks: [closedBook], completedBooks: [])
         let home = MainHomeViewModel(
             readingLibraryUseCase: library,
-            homeNotificationUseCase: HomeNotificationUseCaseStub()
+            homeNotificationUseCase: HomeNotificationUseCaseStub(),
+            cloudBackupUseCase: CloudBackupUseCaseStub()
         )
         let (saveGate, openSaveGate) = AsyncStream.makeStream(of: Void.self)
         _ = coordinator.push(.unfinishReading(book: closedBook))
@@ -529,7 +530,7 @@ struct NavigationCoordinatorTests {
 
     private func makeCoordinator() throws -> NavigationCoordinator {
         let schema = Schema([UserBookSchemaV2.UserBookV2.self])
-        let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
+        let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         let container = try ModelContainer(for: schema, configurations: [config])
         let dependencies = AppDependencies(modelContainer: container)
         return NavigationCoordinator(appDependencies: dependencies)

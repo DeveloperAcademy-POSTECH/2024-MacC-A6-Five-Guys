@@ -3,3 +3,6 @@
 
 KAKAO_API_KEY =
 NL_API_KEY =
+
+// Uncomment to sign without iCloud, e.g. with a personal team. Backup is hidden in that build.
+// ICLOUD_BACKUP = NO

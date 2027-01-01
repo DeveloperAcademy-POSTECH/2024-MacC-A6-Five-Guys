@@ -6,6 +6,8 @@
 	<string>$(KAKAO_API_KEY)</string>
 	<key>NL_API_KEY</key>
 	<string>$(NL_API_KEY)</string>
+	<key>ICLOUD_BACKUP_CONTAINER</key>
+	<string>$(ICLOUD_BACKUP_CONTAINER)</string>
 	<key>FIREBASE_ANALYTICS_COLLECTION_ENABLED</key>
 	<string>$(FIREBASE_ANALYTICS_COLLECTION_ENABLED)</string>
 	<key>FirebaseCrashlyticsCollectionEnabled</key>
@@ -21,6 +23,10 @@
 		<key>NSAllowsArbitraryLoadsInWebContent</key>
 		<true/>
 	</dict>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
 	<key>UIAppFonts</key>
 	<array>
 		<string>Pretendard-Regular.otf</string>

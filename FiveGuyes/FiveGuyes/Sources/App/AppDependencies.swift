@@ -29,16 +29,17 @@ final class AppDependencies {
     let notiSettingsStore: any NotificationSettingsStoring
     let systemSettingsOpener: any SystemSettingsOpening
     let bookSearchUseCase: any BookSearchUsing
+    let cloudBackupUseCase: any CloudBackupUsing
 
-    init(modelContainer: ModelContainer) {
-        let repo = Self.makeSwiftDataRepo(modelContainer: modelContainer)
+    /// - Parameter cloudBackupEngine: nil이면 iCloud 백업 없이 동작한다. 테스트와 프리뷰는 넘기지 않는다.
+    init(modelContainer: ModelContainer, cloudBackupEngine: (any BookBackupEngine)? = nil) {
+        let swiftDataRepo = Self.makeSwiftDataRepo(modelContainer: modelContainer)
+        let cloudBackup = cloudBackupEngine.map { Self.makeCloudBackup(engine: $0, repo: swiftDataRepo) }
+        let repo: any BookRepo = cloudBackup.map { BackupTrackingBookRepo(base: swiftDataRepo, tracker: $0) } ?? swiftDataRepo
 
         let analyticsLogger = FirebaseAnalyticsEventLogger()
         let latestReadingDayStore = UserDefaultsLatestReadingDayStore()
-        let readingDateProvider = DefaultReadingDateProvider(
-            latestDayStore: latestReadingDayStore,
-            analyticsLogger: analyticsLogger
-        )
+        let readingDateProvider = DefaultReadingDateProvider(latestDayStore: latestReadingDayStore, analyticsLogger: analyticsLogger)
         let readingTimeZoneProvider = SystemReadingTimeZoneProvider()
         let notiSettingsStore = UserDefaultsNotificationSettingsStore()
         let systemSettingsOpener = SystemSettingsManager()
@@ -127,10 +128,18 @@ final class AppDependencies {
         self.notiSettingsStore = notiSettingsStore
         self.systemSettingsOpener = systemSettingsOpener
         self.bookSearchUseCase = Self.makeBookSearchUseCase()
+        self.cloudBackupUseCase = CloudBackupUseCase(cloudBackup: cloudBackup ?? UnsupportedCloudBackup())
+
+        let refreshNotificationsUseCase = RefreshNotificationsAfterRestoreUseCase(
+            repo: repo,
+            notificationScheduler: notificationService
+        )
+        cloudBackup?.onLibraryChange = { await refreshNotificationsUseCase.execute() }
+        cloudBackup?.start()
     }
 
     private static func makeSwiftDataRepo(modelContainer: ModelContainer) -> SwiftDataBookRepo {
-        let migrationCompletionKey = Self.makeMigrationCompletionKey()
+        let migrationCompletionKey = makeMigrationCompletionKey()
         let migrationLogger = SystemMigrationDiagnosticLogger()
         let repo = SwiftDataBookRepo(
             modelContainer: modelContainer,
@@ -139,13 +148,23 @@ final class AppDependencies {
             migrationLogger: migrationLogger
         )
 
-        Self.prewarmMigration(
+        prewarmMigration(
             repo: repo,
             migrationLogger: migrationLogger,
             migrationCompletionKey: migrationCompletionKey
         )
-
         return repo
+    }
+
+    private static func makeCloudBackup(engine: any BookBackupEngine, repo: any BookBackupRepo) -> BookCloudBackup {
+        BookCloudBackup(
+            engine: engine,
+            repo: repo,
+            ledgerStore: BookBackupLedgerFile(
+                url: .applicationSupportDirectory.appending(path: "CloudBackup/ledger.json")
+            ),
+            settingsStore: UserDefaultsCloudBackupSettingsStore()
+        )
     }
 
     private static func makeBookSearchUseCase() -> any BookSearchUsing {

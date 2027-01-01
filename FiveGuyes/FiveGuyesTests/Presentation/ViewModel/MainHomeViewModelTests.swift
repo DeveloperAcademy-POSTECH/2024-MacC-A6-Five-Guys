@@ -26,7 +26,8 @@ struct MainHomeViewModelTests {
         )
         let viewModel = MainHomeViewModel(
             readingLibraryUseCase: readingLibraryUseCase,
-            homeNotificationUseCase: homeNotificationUseCase
+            homeNotificationUseCase: homeNotificationUseCase,
+            cloudBackupUseCase: CloudBackupUseCaseStub()
         )
 
         await viewModel.loadBooks()
@@ -50,7 +51,8 @@ struct MainHomeViewModelTests {
         )
         let viewModel = MainHomeViewModel(
             readingLibraryUseCase: readingLibraryUseCase,
-            homeNotificationUseCase: homeNotificationUseCase
+            homeNotificationUseCase: homeNotificationUseCase,
+            cloudBackupUseCase: CloudBackupUseCaseStub()
         )
 
         await viewModel.loadBooks()
@@ -73,7 +75,8 @@ struct MainHomeViewModelTests {
         readingLibraryUseCase.rescheduleOnAppOpenError = ScheduleCalculationError.targetDatePassed
         let viewModel = MainHomeViewModel(
             readingLibraryUseCase: readingLibraryUseCase,
-            homeNotificationUseCase: homeNotificationUseCase
+            homeNotificationUseCase: homeNotificationUseCase,
+            cloudBackupUseCase: CloudBackupUseCaseStub()
         )
 
         await viewModel.loadBooks()
@@ -91,7 +94,8 @@ struct MainHomeViewModelTests {
         let readingLibraryUseCase = ReadingLibraryUseCaseStub(readingBooks: [currentBook], completedBooks: [])
         let viewModel = MainHomeViewModel(
             readingLibraryUseCase: readingLibraryUseCase,
-            homeNotificationUseCase: HomeNotificationUseCaseStub()
+            homeNotificationUseCase: HomeNotificationUseCaseStub(),
+            cloudBackupUseCase: CloudBackupUseCaseStub()
         )
         await viewModel.loadBooks()
 
@@ -111,7 +115,8 @@ struct MainHomeViewModelTests {
         let homeNotificationUseCase = HomeNotificationUseCaseStub()
         let viewModel = MainHomeViewModel(
             readingLibraryUseCase: readingLibraryUseCase,
-            homeNotificationUseCase: homeNotificationUseCase
+            homeNotificationUseCase: homeNotificationUseCase,
+            cloudBackupUseCase: CloudBackupUseCaseStub()
         )
         await viewModel.loadBooks()
 
@@ -132,7 +137,8 @@ struct MainHomeViewModelTests {
         let readingLibraryUseCase = ReadingLibraryUseCaseStub(readingBooks: [overdueBook], completedBooks: [])
         let viewModel = MainHomeViewModel(
             readingLibraryUseCase: readingLibraryUseCase,
-            homeNotificationUseCase: HomeNotificationUseCaseStub()
+            homeNotificationUseCase: HomeNotificationUseCaseStub(),
+            cloudBackupUseCase: CloudBackupUseCaseStub()
         )
         await viewModel.loadBooks()
 
@@ -149,7 +155,8 @@ struct MainHomeViewModelTests {
         let homeNotificationUseCase = HomeNotificationUseCaseStub()
         let viewModel = MainHomeViewModel(
             readingLibraryUseCase: readingLibraryUseCase,
-            homeNotificationUseCase: homeNotificationUseCase
+            homeNotificationUseCase: homeNotificationUseCase,
+            cloudBackupUseCase: CloudBackupUseCaseStub()
         )
         await viewModel.loadBooks()
 
@@ -167,7 +174,8 @@ struct MainHomeViewModelTests {
         let readingLibraryUseCase = ReadingLibraryUseCaseStub(readingBooks: [makeBook()], completedBooks: [])
         let viewModel = MainHomeViewModel(
             readingLibraryUseCase: readingLibraryUseCase,
-            homeNotificationUseCase: HomeNotificationUseCaseStub()
+            homeNotificationUseCase: HomeNotificationUseCaseStub(),
+            cloudBackupUseCase: CloudBackupUseCaseStub()
         )
         await viewModel.loadBooks()
 
@@ -178,5 +186,42 @@ struct MainHomeViewModelTests {
         #expect(hidden == nil)
         #expect(visibleWithoutBackground == nil)
         #expect(readingLibraryUseCase.rescheduleOnAppOpenCallCount == 0)
+    }
+
+    @Test("iCloud에서 받은 변경은 홈이 다시 읽을 때까지 남아 있다")
+    func cloudChange_isPendingUntilLoaded() async {
+        let library = ReadingLibraryUseCaseStub(readingBooks: [])
+        let cloudBackup = CloudBackupUseCaseStub()
+        let viewModel = MainHomeViewModel(
+            readingLibraryUseCase: library,
+            homeNotificationUseCase: HomeNotificationUseCaseStub(),
+            cloudBackupUseCase: cloudBackup
+        )
+        await viewModel.loadBooks()
+        #expect(viewModel.pendingLibraryRevision == nil)
+
+        library.fetchReadingBooksResult = [.dummy]
+        cloudBackup.status.isRestoring = true
+        cloudBackup.status.libraryRevision = 1
+        await viewModel.observeCloudBackup()
+        #expect(viewModel.isRestoringFromCloud)
+        #expect(viewModel.pendingLibraryRevision == 1)
+        #expect(viewModel.readingBooks.isEmpty)
+
+        // 홈은 이 값이 nil이 되면 새로고침을 취소한다. 다시 나눈 결과를 읽기 전에 nil이 되면 그 결과를 잃는다.
+        var revisionWhileRescheduling: Int?
+        library.onReschedule = { revisionWhileRescheduling = viewModel.pendingLibraryRevision }
+        await viewModel.refreshAfterCloudChange()
+        #expect(revisionWhileRescheduling == 1)
+        #expect(viewModel.pendingLibraryRevision == nil)
+        #expect(viewModel.readingBooks.count == 1)
+        #expect(library.rescheduleOnAppOpenCallCount == 1)
+
+        library.fetchReadingBooksResult = []
+        cloudBackup.status.libraryRevision = 2
+        await viewModel.observeCloudBackup()
+        await viewModel.refreshAfterCloudChange()
+        #expect(viewModel.pendingLibraryRevision == nil)
+        #expect(viewModel.readingBooks.isEmpty)
     }
 }
