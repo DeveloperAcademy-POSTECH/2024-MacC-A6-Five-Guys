@@ -27,6 +27,7 @@ final class CloudKitBookBackupEngine: BookBackupEngine {
     private let logger = Logger(subsystem: "FiveGuyes", category: "CloudBackup")
     private var engine: CKSyncEngine?
     private var latestState: CKSyncEngine.State.Serialization?
+    private var isSending = false
     private weak var handler: (any BookBackupEngineHandling)?
 
     /// iCloud 권한 없이 서명한 앱에서 `CKContainer`를 만들면 앱이 종료된다.
@@ -54,6 +55,7 @@ final class CloudKitBookBackupEngine: BookBackupEngine {
             delegate: self
         )
         configuration.automaticallySync = automaticallySync
+        isSending = false
         return CKSyncEngine(configuration)
     }
 
@@ -103,12 +105,15 @@ final class CloudKitBookBackupEngine: BookBackupEngine {
         try result.get()
     }
 
-    /// 하던 일을 멈추고 결과까지 받은 뒤 바꾼다. 그사이 백업을 껐으면 바꾸지 않고 nil을 돌려준다.
+    /// 보내던 것의 결과를 받은 뒤 바꾼다. 결과를 놓치면 이미 끝난 삭제를 다시 보내 다른 기기의 기록을 지울 수 있다.
+    /// 취소는 보내던 요청이 끝나기를 기다려 주지 않으므로 직접 기다린다. 그사이 백업을 껐거나 결과가 오지 않으면 바꾸지 않는다.
     @discardableResult
     private func replaceEngine(automaticallySync: Bool) async -> CKSyncEngine? {
         guard let oldEngine = engine else { return nil }
-        await oldEngine.cancelOperations()
-        guard engine === oldEngine else { return nil }
+        for _ in 0..<100 where isSending && engine === oldEngine {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        guard engine === oldEngine, !isSending else { return nil }
 
         let newEngine = makeEngine(automaticallySync: automaticallySync)
         // 저장된 상태에는 이미 끝난 변경이 남아 있을 수 있다. 끝난 삭제를 다시 보내지 않도록 지금 목록으로 바꾼다.
@@ -117,6 +122,7 @@ final class CloudKitBookBackupEngine: BookBackupEngine {
         newEngine.state.add(pendingDatabaseChanges: oldEngine.state.pendingDatabaseChanges)
         newEngine.state.add(pendingRecordZoneChanges: oldEngine.state.pendingRecordZoneChanges)
         engine = newEngine
+        await oldEngine.cancelOperations()
         return newEngine
     }
 
@@ -225,7 +231,10 @@ extension CloudKitBookBackupEngine: CKSyncEngineDelegate {
             logger.error("Failed to create zone: \(failure.error.code.rawValue)")
             handler?.handle(.zoneSaveFailed(isStorageFull: failure.error.code == .quotaExceeded))
         case .sentRecordZoneChanges(let sent):
+            isSending = false
             handleSent(sent)
+        case .didSendChanges:
+            isSending = false
         default:
             break
         }
@@ -268,9 +277,12 @@ extension CloudKitBookBackupEngine: CKSyncEngineDelegate {
         let finishedDeletions = pendingChanges.filter(isFinishedDeletion)
         syncEngine.state.remove(pendingRecordZoneChanges: finishedDeletions)
         let changes = pendingChanges.filter { !finishedDeletions.contains($0) }
-        return await CKSyncEngine.RecordZoneChangeBatch(pendingChanges: changes) { recordID in
+        isSending = !changes.isEmpty
+        let batch = await CKSyncEngine.RecordZoneChangeBatch(pendingChanges: changes) { recordID in
             await self.recordToSave(recordID, syncEngine: syncEngine)
         }
+        if batch == nil { isSending = false }
+        return batch
     }
 
     private func isFinishedDeletion(_ change: CKSyncEngine.PendingRecordZoneChange) -> Bool {
