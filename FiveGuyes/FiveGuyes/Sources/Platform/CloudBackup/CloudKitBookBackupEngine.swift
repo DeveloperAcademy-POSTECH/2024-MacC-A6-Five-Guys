@@ -94,9 +94,11 @@ final class CloudKitBookBackupEngine: BookBackupEngine {
         } catch {
             result = .failure(error)
         }
+        let isOffline = if case .failure(let error as CKError) = result { error.code == .networkUnavailable } else { false }
 
         // 보내다 충돌하면 다시 보낼 것이 생기므로 한 번 더 보낸다. 보내지 못한 책은 이벤트로 알린다.
-        for _ in 0..<2 where engine === manualEngine && !manualEngine.state.pendingRecordZoneChanges.isEmpty {
+        // 오프라인이면 보내 봐야 실패하므로 바로 끝내고, 연결된 뒤 자동 엔진이 보내게 둔다.
+        for _ in 0..<2 where !isOffline && engine === manualEngine && !manualEngine.state.pendingRecordZoneChanges.isEmpty {
             try? await manualEngine.sendChanges()
         }
         if engine === manualEngine {

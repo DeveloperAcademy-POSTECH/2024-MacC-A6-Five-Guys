@@ -52,7 +52,8 @@ struct FiveGuyesApp: App {
             case .active:
                 Task { await dependencies.cloudBackupUseCase.refresh() }
             case .background:
-                Task { await dependencies.cloudBackupUseCase.uploadBeforeSuspension() }
+                // Task로 미루면 시간을 요청하기 전에 iOS가 앱을 멈출 수 있다.
+                dependencies.cloudBackupUseCase.uploadBeforeSuspension()
             default:
                 break
             }

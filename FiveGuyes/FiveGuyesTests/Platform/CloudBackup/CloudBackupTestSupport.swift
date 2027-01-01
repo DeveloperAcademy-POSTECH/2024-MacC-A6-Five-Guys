@@ -202,19 +202,26 @@ final class InMemoryBackupLedgerStore: BookBackupLedgerStoring {
 final class FakeBackgroundTime: BackgroundTimeProviding {
     var isInBackground = false
     private(set) var beginCount = 0
-    private(set) var isHeld = false
+    private var heldRequests: Set<Int> = []
     private var onExpiration: (@MainActor () -> Void)?
+
+    var isHeld: Bool { !heldRequests.isEmpty }
 
     func begin(onExpiration: @escaping @MainActor () -> Void) -> @MainActor () -> Void {
         beginCount += 1
-        isHeld = true
+        let request = beginCount
+        heldRequests.insert(request)
         self.onExpiration = onExpiration
-        return { self.isHeld = false }
+        return { self.heldRequests.remove(request) }
     }
 
     func expire() {
-        isHeld = false
+        heldRequests = []
         onExpiration?()
+    }
+
+    func waitUntilReturned() async {
+        while isHeld { await Task.yield() }
     }
 }
 

@@ -11,7 +11,7 @@ protocol CloudBackupUsing: Sendable {
     func statusUpdates() -> AsyncStream<CloudBackupStatus>
     func setEnabled(_ isEnabled: Bool)
     func refresh() async
-    func uploadBeforeSuspension() async
+    func uploadBeforeSuspension()
 }
 
 struct CloudBackupUseCase: CloudBackupUsing {
@@ -37,8 +37,8 @@ struct CloudBackupUseCase: CloudBackupUsing {
         await cloudBackup.refresh()
     }
 
-    func uploadBeforeSuspension() async {
-        await cloudBackup.uploadBeforeSuspension()
+    func uploadBeforeSuspension() {
+        cloudBackup.uploadBeforeSuspension()
     }
 }
 

@@ -512,5 +512,5 @@ final class CloudBackupUseCaseStub: CloudBackupUsing {
 
     func refresh() async {}
 
-    func uploadBeforeSuspension() async {}
+    func uploadBeforeSuspension() {}
 }
