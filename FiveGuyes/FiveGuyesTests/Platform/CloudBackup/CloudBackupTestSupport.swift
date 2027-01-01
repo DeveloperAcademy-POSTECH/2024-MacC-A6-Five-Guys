@@ -66,6 +66,7 @@ final class FakeBackupEngine: BookBackupEngine {
     var whileCheckingAccount: (() -> Void)?
     private(set) var isRunning = false
     private(set) var createZoneCount = 0
+    private(set) var stopCount = 0
     private weak var handler: (any BookBackupEngineHandling)?
     private var pending: [UUID: Pending] = [:]
     private var sequence = 0
@@ -88,6 +89,7 @@ final class FakeBackupEngine: BookBackupEngine {
     }
 
     func stop() {
+        stopCount += 1
         isRunning = false
         handler = nil
     }

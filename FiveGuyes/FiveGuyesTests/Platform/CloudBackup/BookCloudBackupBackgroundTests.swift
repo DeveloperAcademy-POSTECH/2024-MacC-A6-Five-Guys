@@ -243,12 +243,16 @@ struct BookCloudBackupBackgroundTests {
         #expect(device.backgroundTime.beginCount == 1)
     }
 
-    @Test("계정을 확인하는 중에 로그아웃하면 늦게 온 답으로 되돌리지 않는다")
-    func signedOutWhileChecking_isKept() async throws {
+    @Test("계정을 확인하는 중에 로그아웃하면 늦게 온 답으로 되돌리지 않는다", arguments: [true, false])
+    func signedOutWhileChecking_isKept(isInForeground: Bool) async throws {
         let device = try await makeSyncedDevice()
         try await device.editReview(book.id, "나가는 순간")
         device.engine.whileCheckingAccount = { device.engine.emit(.signedOut) }
-        device.backup.uploadBeforeSuspension()
+        if isInForeground {
+            await device.backup.refresh()
+        } else {
+            device.backup.uploadBeforeSuspension()
+        }
         await device.backgroundTime.waitUntilReturned()
         for _ in 0..<20 { await Task.yield() }
 
@@ -279,9 +283,55 @@ struct BookCloudBackupBackgroundTests {
         openGate.finish()
     }
 
+    @Test("받은 책을 저장하지 못했어도 하던 동기화가 끝난 뒤에 엔진을 다시 시작한다")
+    func restartAfterFailedApply_waitsForSync() async throws {
+        let device = try await makeSyncedDevice()
+        let other = try BackupTestDevice(server: server, books: [CloudBackupFixture.book(title: "다른 기기의 책")])
+        await other.sync()
+
+        let engine = FakeBackupEngine(server: server)
+        let backup = BookCloudBackup(
+            engine: engine,
+            repo: UnwritableBackupRepo(base: device.localRepo),
+            ledgerStore: device.ledgerStore,
+            settingsStore: device.settingsStore,
+            backgroundTime: device.backgroundTime
+        )
+        let (gate, openGate) = AsyncStream.makeStream(of: Void.self)
+        var isSyncing = false
+        engine.whileSyncing = {
+            isSyncing = true
+            for await _ in gate {}
+        }
+        backup.start()
+        let refresh = Task { await backup.refresh() }
+        while !isSyncing { await Task.yield() }
+
+        let secondRefresh = Task { await backup.refresh() }
+        for _ in 0..<20 { await Task.yield() }
+        #expect(engine.stopCount == 0)
+
+        openGate.finish()
+        await refresh.value
+        await secondRefresh.value
+        #expect(engine.stopCount == 1)
+    }
+
     private func makeSyncedDevice() async throws -> BackupTestDevice {
         let device = try BackupTestDevice(server: server, books: [book])
         await device.sync()
         return device
+    }
+}
+
+/// 읽기는 되지만 받은 책을 저장하지 못하는 저장소
+@MainActor
+private struct UnwritableBackupRepo: BookBackupRepo {
+    let base: any BookBackupRepo
+
+    func allBooks() throws -> [FGUserBook] { try base.allBooks() }
+    func book(id: UUID) throws -> FGUserBook? { try base.book(id: id) }
+    func applyBackup(saving books: [FGUserBook], deleting ids: [UUID]) throws -> [FGUserBook] {
+        throw CocoaError(.fileWriteNoPermission)
     }
 }

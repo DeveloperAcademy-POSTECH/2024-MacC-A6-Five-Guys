@@ -38,6 +38,8 @@ final class BookCloudBackup {
     private var didChangeDuringUpload = false
 
     private var isAccountAvailable = true
+    /// 계정 이벤트를 받을 때마다 바뀐다. 그 전에 시작한 계정 확인의 답을 버리는 데 쓴다.
+    private var accountRevision = 0
     private var isStorageFull = false
     private var isRestoring = false
     private var libraryRevision = 0
@@ -381,15 +383,20 @@ extension BookCloudBackup: CloudBackupManaging {
     func refresh() async {
         guard settingsStore.fetchCloudBackupEnabled() else { return }
 
-        let isAccountAvailable = await engine.isAccountAvailable()
-        // 취소된 뒤의 답은 그사이 받은 로그아웃보다 오래된 것일 수 있다.
+        let revision = accountRevision
+        let isAvailable = await engine.isAccountAvailable()
         guard !Task.isCancelled else { return }
-        self.isAccountAvailable = isAccountAvailable
+        if revision == accountRevision { isAccountAvailable = isAvailable }
         publishStatus()
         if !isAccountAvailable { cancelBackgroundUpload() }
         guard isAccountAvailable, settingsStore.fetchCloudBackupEnabled() else { return }
 
         hasRetriedZoneCreation = false
+        if didFailToApply {
+            // 보내던 삭제의 결과를 받기 전에 멈추면, 다시 보내 다른 기기가 되살린 기록을 지울 수 있다.
+            await fetchTask?.value
+            guard isAccountAvailable, settingsStore.fetchCloudBackupEnabled(), !Task.isCancelled else { return }
+        }
         if didFailToApply {
             engine.stop()
             startEngineIfEnabled()
@@ -399,7 +406,7 @@ extension BookCloudBackup: CloudBackupManaging {
         let isJoining = fetchTask != nil
         await fetchChanges()
         // 이미 하고 있던 동기화는 방금 고친 책을 보내지 않고 끝날 수 있다.
-        if isJoining, hasUnsentChange, !Task.isCancelled {
+        if isJoining, hasUnsentChange, isAccountAvailable, !Task.isCancelled {
             enqueueUnsent()
             await fetchChanges()
         }
@@ -417,6 +424,7 @@ extension BookCloudBackup: CloudBackupManaging {
             self?.cancelBackgroundUpload()
         }
         backgroundUpload = Task {
+            guard !Task.isCancelled else { return }
             repeat {
                 didChangeDuringUpload = false
                 await refresh()
@@ -481,6 +489,7 @@ extension BookCloudBackup: BookBackupEngineHandling {
             saveLedger()
         case .accountChanged(let accountID):
             isAccountAvailable = true
+            accountRevision += 1
             ledger.changeAccount(to: accountID)
             ledger.hasCompletedInitialFetch = false
             ledger.lastBackupDate = nil
@@ -489,6 +498,7 @@ extension BookCloudBackup: BookBackupEngineHandling {
             Task { await fetchChanges() }
         case .signedOut:
             isAccountAvailable = false
+            accountRevision += 1
             cancelBackgroundUpload()
             ledger.forgetServerRecords()
             saveLedger()
