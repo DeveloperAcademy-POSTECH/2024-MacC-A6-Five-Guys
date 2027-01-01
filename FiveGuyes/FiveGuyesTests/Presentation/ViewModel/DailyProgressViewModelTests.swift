@@ -66,6 +66,7 @@ struct DailyProgressViewModelTests {
     @Test("DailyProgressViewModel: 오늘보다 뒤 날짜에 읽은 기록이 있으면 마지막으로 읽은 쪽부터 채운다", arguments: [
         ("2025-01-10", 30, 60), // 서쪽으로 이동해 전날이 됐는데, 그날의 옛 목표(30쪽)가 남아 있음
         ("2025-01-10", 0, 60), // 그날의 계획이 없음
+        ("٢٠٢٥-٠١-١٠", 0, 60), // 옛 버전이 다른 숫자로 저장한 키
         ("2025-01-08", 0, 0) // 시간대 이동 없이 오늘 계획이 없음
     ])
     func dailyProgress_preloadPages_afterMovingWest(lastReadKey: String, todayTarget: Int, expectedPages: Int) {
@@ -86,7 +87,7 @@ struct DailyProgressViewModelTests {
             userSettings: base.userSettings,
             readingProgress: FGReadingProgress(
                 dailyReadingRecords: records,
-                lastReadDate: makeDate(lastReadKey),
+                lastReadDate: makeDate("2025-01-08"),
                 lastReadPage: 60
             ),
             completionStatus: base.completionStatus
