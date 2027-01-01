@@ -283,8 +283,8 @@ struct BookCloudBackupBackgroundTests {
         openGate.finish()
     }
 
-    @Test("받은 책을 저장하지 못했어도 하던 동기화가 끝난 뒤에 엔진을 다시 시작한다")
-    func restartAfterFailedApply_waitsForSync() async throws {
+    @Test("받은 책을 저장하지 못했어도 하던 동기화와 전송이 끝난 뒤에 엔진을 다시 시작한다")
+    func restartAfterFailedApply_waitsForSyncAndSending() async throws {
         let device = try await makeSyncedDevice()
         let other = try BackupTestDevice(server: server, books: [CloudBackupFixture.book(title: "다른 기기의 책")])
         await other.sync()
@@ -315,6 +315,22 @@ struct BookCloudBackupBackgroundTests {
         await refresh.value
         await secondRefresh.value
         #expect(engine.stopCount == 1)
+
+        // 다시 받은 책도 저장하지 못한 뒤, 자동 엔진이 삭제를 보내고 결과를 기다리는 중
+        backup.bookWillBeDeleted(id: book.id)
+        let (sendGate, openSendGate) = AsyncStream.makeStream(of: Void.self)
+        let sending = Task { try await engine.send(whileSending: { for await _ in sendGate {} }) }
+        while server.records[book.id] != nil { await Task.yield() }
+
+        let thirdRefresh = Task { await backup.refresh() }
+        for _ in 0..<20 { await Task.yield() }
+        #expect(engine.stopCount == 1)
+
+        openSendGate.finish()
+        try await sending.value
+        await thirdRefresh.value
+        #expect(engine.stopCount == 2)
+        #expect(!engine.pendingIDs.contains(book.id))
     }
 
     private func makeSyncedDevice() async throws -> BackupTestDevice {

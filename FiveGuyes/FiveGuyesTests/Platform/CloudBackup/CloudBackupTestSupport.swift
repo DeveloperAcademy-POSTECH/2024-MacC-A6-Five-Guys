@@ -67,6 +67,7 @@ final class FakeBackupEngine: BookBackupEngine {
     private(set) var isRunning = false
     private(set) var createZoneCount = 0
     private(set) var stopCount = 0
+    private var isSending = false
     private weak var handler: (any BookBackupEngineHandling)?
     private var pending: [UUID: Pending] = [:]
     private var sequence = 0
@@ -124,6 +125,11 @@ final class FakeBackupEngine: BookBackupEngine {
         try await whileSyncing?()
     }
 
+    func finishSending() async -> Bool {
+        while isSending { await Task.yield() }
+        return isRunning
+    }
+
     /// 대기 중인 변경을 한 번 보낸다.
     func send() async {
         try? await send(whileBatching: {})
@@ -167,6 +173,8 @@ final class FakeBackupEngine: BookBackupEngine {
         try await whileBatching()
         pending = [:]
         guard !changes.isEmpty else { return }
+        isSending = true
+        defer { isSending = false }
         try await whileSending()
         handler?.handle(.sent(saved: saved, deletedIDs: deletedIDs, failures: failures))
     }

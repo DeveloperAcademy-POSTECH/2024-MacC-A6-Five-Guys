@@ -115,15 +115,19 @@ final class CloudKitBookBackupEngine: BookBackupEngine {
         (error as? CKError)?.code == .networkUnavailable
     }
 
-    /// 보내던 것의 결과를 받은 뒤 바꾼다. 결과를 놓치면 이미 끝난 삭제를 다시 보내 다른 기기의 기록을 지울 수 있다.
-    /// 취소는 보내던 요청이 끝나기를 기다려 주지 않으므로 직접 기다린다. 그사이 백업을 껐거나 결과가 오지 않으면 바꾸지 않는다.
-    @discardableResult
-    private func replaceEngine(automaticallySync: Bool) async -> CKSyncEngine? {
-        guard let oldEngine = engine else { return nil }
-        for _ in 0..<100 where isSending && engine === oldEngine {
+    /// 취소는 보내던 요청이 끝나기를 기다려 주지 않으므로 직접 기다린다.
+    func finishSending() async -> Bool {
+        guard let currentEngine = engine else { return false }
+        for _ in 0..<100 where isSending && engine === currentEngine {
             try? await Task.sleep(for: .milliseconds(100))
         }
-        guard engine === oldEngine, !isSending else { return nil }
+        return engine === currentEngine && !isSending
+    }
+
+    /// 보내던 것의 결과를 받은 뒤 바꾼다. 그사이 백업을 껐거나 결과가 오지 않으면 바꾸지 않는다.
+    @discardableResult
+    private func replaceEngine(automaticallySync: Bool) async -> CKSyncEngine? {
+        guard await finishSending(), let oldEngine = engine else { return nil }
 
         let newEngine = makeEngine(automaticallySync: automaticallySync)
         // 저장된 상태에는 이미 끝난 변경이 남아 있을 수 있다. 끝난 삭제를 다시 보내지 않도록 지금 목록으로 바꾼다.

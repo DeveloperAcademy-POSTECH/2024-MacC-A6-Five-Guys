@@ -395,7 +395,7 @@ extension BookCloudBackup: CloudBackupManaging {
         if didFailToApply {
             // 보내던 삭제의 결과를 받기 전에 멈추면, 다시 보내 다른 기기가 되살린 기록을 지울 수 있다.
             await fetchTask?.value
-            guard isAccountAvailable, settingsStore.fetchCloudBackupEnabled(), !Task.isCancelled else { return }
+            guard await engine.finishSending(), isAccountAvailable, settingsStore.fetchCloudBackupEnabled(), !Task.isCancelled else { return }
         }
         if didFailToApply {
             engine.stop()

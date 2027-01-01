@@ -51,6 +51,9 @@ protocol BookBackupEngine: AnyObject {
     func enqueue(saving: [UUID], deleting: [UUID])
     /// 서버의 변경을 모두 가져온 뒤 대기 중인 변경을 보낸다. 가져오지 못했을 때만 오류를 던진다.
     func syncNow() async throws
+    /// 보내던 것의 결과를 받을 때까지 기다린다. 결과를 놓치면 이미 끝난 삭제를 다시 보내 다른 기기의 기록을 지울 수 있다.
+    /// - Returns: 그사이 멈췄거나 결과가 오지 않으면 false
+    func finishSending() async -> Bool
     func isAccountAvailable() async -> Bool
 }
 
