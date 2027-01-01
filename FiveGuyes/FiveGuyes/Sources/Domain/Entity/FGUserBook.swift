@@ -135,7 +135,7 @@ struct FGReadingProgress: Hashable {
 
     /// 주어진 날짜의 독서 상태를 진행 상황과 시간대에 따라 반환합니다.
     /// - Parameters:
-    ///   - date: 하루 경계를 적용한 오늘(`ReadingDateProviding.today()`). 실제 시각보다 `boundaryStartHour`시간 이르다.
+    ///   - date: 하루 경계를 적용한 오늘(`ReadingDateProviding.today()`). 평소에는 실제 시각보다 `boundaryStartHour`시간 이르고, 지낸 날로 붙잡힌 동안에는 그날의 자정이다.
     ///   - boundaryStartHour: 하루 경계 시작 시각 (기본값은 새벽 4시).
     ///   - calendar: 실제 날짜와 독서일을 비교할 달력.
     func readingState(
