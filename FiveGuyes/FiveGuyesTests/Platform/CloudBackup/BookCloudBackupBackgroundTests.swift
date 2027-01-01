@@ -155,6 +155,25 @@ struct BookCloudBackupBackgroundTests {
         #expect(syncCount == 2)
     }
 
+    @Test("전에 시간이 다 된 적이 있어도, 앱이 뒤로 간 직후 끝난 저장을 올린다")
+    func editAfterNextDeparture_isUploaded() async throws {
+        let device = try await makeSyncedDevice()
+        try await device.editReview(book.id, "첫 번째")
+        device.backup.uploadBeforeSuspension()
+        device.backgroundTime.expire()
+        await device.sync()
+        device.engine.whileSyncing = { await device.engine.send() }
+
+        device.backgroundTime.isInBackground = true
+        device.backup.uploadBeforeSuspension()
+        #expect(device.backgroundTime.beginCount == 1)
+        try await device.editReview(book.id, "두 번째")
+        #expect(device.backgroundTime.beginCount == 2)
+        await device.backgroundTime.waitUntilReturned()
+
+        #expect(try server.payload(of: book.id)?.review == "두 번째")
+    }
+
     @Test("하던 동기화를 기다리다 시간이 다 되면 새로 동기화하지 않는다")
     func expirationWhileWaiting_doesNotSyncAgain() async throws {
         let device = try await makeSyncedDevice()

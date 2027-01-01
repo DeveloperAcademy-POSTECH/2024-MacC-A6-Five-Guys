@@ -426,13 +426,14 @@ extension BookCloudBackup: CloudBackupManaging {
 
     /// 자동 엔진은 변경을 조금 뒤에 보내므로, 그 전에 iOS가 앱을 멈추면 다음에 열 때까지 올라가지 않는다.
     func uploadBeforeSuspension() {
+        // 올릴 것이 없어 바로 돌아가도, 뒤이어 끝나는 저장이 시간을 요청할 수 있게 먼저 되돌린다.
+        didTimeExpire = false
         guard hasUnsentChange, isAccountAvailable, settingsStore.fetchCloudBackupEnabled() else { return }
         guard backgroundUpload == nil else {
             didChangeDuringUpload = true
             return
         }
 
-        didTimeExpire = false
         endBackgroundTime = backgroundTime.begin { [weak self] in
             self?.didTimeExpire = true
             self?.cancelBackgroundUpload()
