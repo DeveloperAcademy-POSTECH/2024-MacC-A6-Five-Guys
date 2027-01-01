@@ -288,6 +288,35 @@ struct BookCloudBackupTests {
         #expect(!device.ledgerStore.ledger.hasCompletedInitialFetch)
     }
 
+    @Test("서울에서 백업한 책을 시간대가 다른 기기에서 복원해도 기록의 날짜가 그대로이고 다시 올리지 않는다")
+    func restoreInAnotherTimeZone_keepsRecordDates() async throws {
+        // 서울에서 1월 1일 오전에 읽은 시각은 뉴욕 시간대의 기기에서 12월 31일 저녁이다.
+        let lastReadDate = Calendar.app.date(from: DateComponents(year: 2026, month: 12, day: 31, hour: 20))
+        let original = CloudBackupFixture.book()
+        let book = FGUserBook(
+            id: original.id,
+            bookMetaData: original.bookMetaData,
+            userSettings: original.userSettings,
+            readingProgress: FGReadingProgress(
+                dailyReadingRecords: original.readingProgress.dailyReadingRecords,
+                lastReadDate: lastReadDate,
+                lastReadPage: original.readingProgress.lastReadPage
+            ),
+            completionStatus: original.completionStatus
+        )
+        let server = FakeBackupServer()
+        _ = server.save(try CloudBackupFixture.record(for: book, modifiedAt: Date(timeIntervalSince1970: 1_798_800_000)))
+
+        let device = try BackupTestDevice(server: server)
+        await device.sync()
+        device.relaunch()
+        await device.sync()
+
+        let restoredRecords = try #require(try device.book(book.id)).readingProgress.dailyReadingRecords
+        #expect(restoredRecords.mapValues(\.pagesRead) == ["2027-01-01": 25, "2027-01-02": 0])
+        #expect(server.savedCount == 1)
+    }
+
     @Test("컨테이너 이름이 비어 있는 빌드에서는 CloudKit을 부르지 않는다")
     func missingContainer_disablesBackup() {
         // 테스트 번들의 Info.plist에는 컨테이너 이름이 없다.
