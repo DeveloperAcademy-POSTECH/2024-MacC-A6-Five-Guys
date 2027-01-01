@@ -39,8 +39,9 @@ final class BookCloudBackup {
     private var didTimeExpire = false
 
     private var isAccountAvailable = true
-    /// 계정 이벤트를 받거나 계정을 새로 확인할 때마다 바뀐다. 그 전에 시작한 확인의 답을 버리는 데 쓴다.
-    private var accountRevision = 0
+    private var startedAccountCheck = 0
+    /// 이 번호까지의 계정 확인은 더 새로운 답이나 계정 이벤트가 반영됐으므로, 늦게 온 답을 버린다.
+    private var appliedAccountCheck = 0
     private var isStorageFull = false
     private var isRestoring = false
     private var libraryRevision = 0
@@ -390,11 +391,14 @@ extension BookCloudBackup: CloudBackupManaging {
     func refresh() async {
         guard settingsStore.fetchCloudBackupEnabled() else { return }
 
-        accountRevision += 1
-        let revision = accountRevision
+        startedAccountCheck += 1
+        let check = startedAccountCheck
         let isAvailable = await engine.isAccountAvailable()
         guard !Task.isCancelled else { return }
-        if revision == accountRevision { isAccountAvailable = isAvailable }
+        if check > appliedAccountCheck {
+            appliedAccountCheck = check
+            isAccountAvailable = isAvailable
+        }
         publishStatus()
         if !isAccountAvailable { cancelBackgroundUpload() }
         guard isAccountAvailable, settingsStore.fetchCloudBackupEnabled() else { return }
@@ -499,7 +503,7 @@ extension BookCloudBackup: BookBackupEngineHandling {
             saveLedger()
         case .accountChanged(let accountID):
             isAccountAvailable = true
-            accountRevision += 1
+            appliedAccountCheck = startedAccountCheck
             ledger.changeAccount(to: accountID)
             ledger.hasCompletedInitialFetch = false
             ledger.lastBackupDate = nil
@@ -508,7 +512,7 @@ extension BookCloudBackup: BookBackupEngineHandling {
             Task { await fetchChanges() }
         case .signedOut:
             isAccountAvailable = false
-            accountRevision += 1
+            appliedAccountCheck = startedAccountCheck
             cancelBackgroundUpload()
             ledger.forgetServerRecords()
             saveLedger()

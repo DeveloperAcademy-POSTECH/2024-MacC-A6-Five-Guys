@@ -293,6 +293,31 @@ struct BookCloudBackupBackgroundTests {
         #expect(try server.payload(of: book.id)?.review == "나가는 순간")
     }
 
+    @Test("나중에 시작한 계정 확인이 끝나지 않아도 로그아웃이라는 답을 받으면 바로 반납한다")
+    func signedOutAnswer_isUsedWhileAnotherCheckIsPending() async throws {
+        let device = try await makeSyncedDevice()
+        try await device.editReview(book.id, "나가는 순간")
+        let (gate, openGate) = AsyncStream.makeStream(of: Void.self)
+        var refresh: Task<Void, Never>?
+        device.engine.isAvailable = false
+        device.engine.whileCheckingAccount = {
+            var isChecking = false
+            device.engine.whileCheckingAccount = {
+                isChecking = true
+                for await _ in gate {}
+            }
+            refresh = Task { await device.backup.refresh() }
+            while !isChecking { await Task.yield() }
+        }
+        device.backup.uploadBeforeSuspension()
+        await device.backgroundTime.waitUntilReturned()
+
+        #expect(!device.backgroundTime.isHeld)
+        #expect(device.backup.status.problem == .accountUnavailable)
+        openGate.finish()
+        await refresh?.value
+    }
+
     @Test("계정을 확인하는 중에 로그아웃하면 늦게 온 답으로 되돌리지 않는다", arguments: [true, false])
     func signedOutWhileChecking_isKept(isInForeground: Bool) async throws {
         let device = try await makeSyncedDevice()
