@@ -38,8 +38,18 @@ final class DailyProgressViewModel {
 
     func preloadPages(userBook: FGUserBook) {
         let today = dailyReadingUseCase.today()
-        guard let readingRecord = userBook.readingProgress.getDailyReadingRecord(for: today) else { return }
-        pagesToReadToday = readingRecord.targetPages
+        let progress = userBook.readingProgress
+        let todayRecord = progress.getDailyReadingRecord(for: today)
+        let hasReadTodayOrLater = progress.dailyReadingRecords.contains { key, record in
+            record.pagesRead > 0 && ReadingDateKey.fromStoredKey(key) >= today.readingDateKey
+        }
+
+        // 시간대가 바뀌면 오늘 기록이나 목표보다 다른 날에 더 읽은 쪽이 있을 수 있다. 그대로 저장해도 진도가 뒤로 가지 않게 한다.
+        if hasReadTodayOrLater {
+            pagesToReadToday = max(todayRecord?.targetPages ?? 0, progress.lastReadPage)
+        } else if let todayRecord {
+            pagesToReadToday = todayRecord.targetPages
+        }
     }
 
     func requestSubmit(targetEndPage: Int) -> Bool {

@@ -1,6 +1,6 @@
 # ADR-0003: Reading Record Key Compatibility Migration Policy
 
-- Status: Accepted (날짜 키의 시간대 기준 `Asia/Seoul`은 [ADR-0004](adr-0004-reading-record-timezone-forward-only-policy.md)로 대체)
+- Status: Accepted (날짜 키의 시간대 기준 `Asia/Seoul`은 [ADR-0004](adr-0004-reading-record-timezone-forward-only-policy.md)로 대체, day shift 추론, 그때의 키 정규화, 충돌 키 병합은 [ADR-0010](adr-0010-reading-record-keys-are-never-reinferred.md)으로 대체)
 - Date: 2026-02-15
 - Owners: FiveGuyes team
 

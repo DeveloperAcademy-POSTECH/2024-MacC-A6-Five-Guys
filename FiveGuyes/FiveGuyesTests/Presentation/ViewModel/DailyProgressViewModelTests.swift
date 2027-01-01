@@ -28,6 +28,76 @@ struct DailyProgressViewModelTests {
         #expect(viewModel.showTargetExceededAlert)
     }
 
+    @Test("DailyProgressViewModel: 오늘 기록보다 더 읽은 쪽이 있으면 그 쪽을 기본값으로 채운다", arguments: [
+        (0, 46), // 오늘 아직 읽지 않음: 오늘 목표
+        (20, 60) // 서쪽으로 이동해 전날에 60쪽까지 읽은 뒤 이미 20쪽을 기록한 날이 됨
+    ])
+    func dailyProgress_preloadPages(pagesReadToday: Int, expectedPages: Int) {
+        let today = makeDate("2025-01-10")
+        let dailyReadingUseCase = DailyReadingUseCaseStub()
+        dailyReadingUseCase.todayValue = today
+        let viewModel = DailyProgressViewModel(
+            dailyReadingUseCase: dailyReadingUseCase,
+            bookCompletionUseCase: BookCompletionUseCaseStub()
+        )
+        let base = makeBook()
+        let book = FGUserBook(
+            id: base.id,
+            bookMetaData: base.bookMetaData,
+            userSettings: base.userSettings,
+            readingProgress: FGReadingProgress(
+                dailyReadingRecords: [
+                    "2025-01-10": ReadingRecord(
+                        targetPages: pagesReadToday > 0 ? pagesReadToday : 46,
+                        pagesRead: pagesReadToday
+                    )
+                ],
+                lastReadDate: makeDate("2025-01-09"),
+                lastReadPage: pagesReadToday > 0 ? 60 : 20
+            ),
+            completionStatus: base.completionStatus
+        )
+
+        viewModel.preloadPages(userBook: book)
+
+        #expect(viewModel.pagesToReadToday == expectedPages)
+    }
+
+    @Test("DailyProgressViewModel: 오늘보다 뒤 날짜에 읽은 기록이 있으면 마지막으로 읽은 쪽부터 채운다", arguments: [
+        ("2025-01-10", 30, 60), // 서쪽으로 이동해 전날이 됐는데, 그날의 옛 목표(30쪽)가 남아 있음
+        ("2025-01-10", 0, 60), // 그날의 계획이 없음
+        ("٢٠٢٥-٠١-١٠", 0, 60), // 옛 버전이 다른 숫자로 저장한 키
+        ("2025-01-08", 0, 0) // 시간대 이동 없이 오늘 계획이 없음
+    ])
+    func dailyProgress_preloadPages_afterMovingWest(lastReadKey: String, todayTarget: Int, expectedPages: Int) {
+        let dailyReadingUseCase = DailyReadingUseCaseStub()
+        dailyReadingUseCase.todayValue = makeDate("2025-01-09")
+        let viewModel = DailyProgressViewModel(
+            dailyReadingUseCase: dailyReadingUseCase,
+            bookCompletionUseCase: BookCompletionUseCaseStub()
+        )
+        let base = makeBook()
+        var records = [lastReadKey: ReadingRecord(targetPages: 60, pagesRead: 60)]
+        if todayTarget > 0 {
+            records["2025-01-09"] = ReadingRecord(targetPages: todayTarget, pagesRead: 0)
+        }
+        let book = FGUserBook(
+            id: base.id,
+            bookMetaData: base.bookMetaData,
+            userSettings: base.userSettings,
+            readingProgress: FGReadingProgress(
+                dailyReadingRecords: records,
+                lastReadDate: makeDate("2025-01-08"),
+                lastReadPage: 60
+            ),
+            completionStatus: base.completionStatus
+        )
+
+        viewModel.preloadPages(userBook: book)
+
+        #expect(viewModel.pagesToReadToday == expectedPages)
+    }
+
     @Test("DailyProgressViewModel: 완독 결과일 때 완독 화면 이동 결과 반환")
     func dailyProgress_completedOutcome() async {
         let book = makeBook()

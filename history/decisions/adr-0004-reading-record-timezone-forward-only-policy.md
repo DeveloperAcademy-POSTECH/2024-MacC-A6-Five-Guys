@@ -1,10 +1,11 @@
 # ADR-0004: Reading Record TimeZone Snapshot Forward-Only Policy
 
-- Status: Accepted
+- Status: Accepted (마이그레이션 병합 때의 `timeZoneID` 우선순위는 [ADR-0010](adr-0010-reading-record-keys-are-never-reinferred.md)으로 대체)
 - Date: 2026-02-17
 - Owners: FiveGuyes team
 - Related:
   - [ADR-0003](adr-0003-reading-record-key-migration-policy.md)
+  - [ADR-0010](adr-0010-reading-record-keys-are-never-reinferred.md) (마이그레이션도 과거 키를 옮기지 않게 함)
 
 ## Decision
 

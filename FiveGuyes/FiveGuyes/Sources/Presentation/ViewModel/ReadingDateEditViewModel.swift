@@ -65,6 +65,11 @@ final class ReadingDateEditViewModel {
         refreshPlanStatus()
     }
 
+    func hasReadingDays(in period: ReadingPlanPeriod) -> Bool {
+        guard let change = makeChange(period: period) else { return false }
+        return readingPlanUseCase.remainingPlan(for: userBook, change: change).days > 0
+    }
+
     func resetEndPageInput() {
         endPageInput = targetEndPage
     }
@@ -101,13 +106,17 @@ final class ReadingDateEditViewModel {
     }
 
     private func makeChange() -> ReadingPlanChange? {
-        guard let startDate = period?.startDate, let endDate = period?.endDate else { return nil }
+        period.flatMap(makeChange(period:))
+    }
+
+    private func makeChange(period: ReadingPlanPeriod) -> ReadingPlanChange? {
+        guard let startDate = period.startDate, let endDate = period.endDate else { return nil }
 
         return ReadingPlanChange(
             targetEndPage: targetEndPage,
             startDate: startDate,
             targetEndDate: endDate,
-            excludedReadingDays: period?.excludedReadingDays ?? []
+            excludedReadingDays: period.excludedReadingDays
         )
     }
 }

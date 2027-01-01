@@ -28,12 +28,20 @@ struct CalendarGridView: View {
     /// 캘린더 셀의 상태와 로직을 관리하는 모델
     let calendarCellModel: CalendarCellModel
     private let toastViewModel: ToastViewModel
+    private let hasReadingDays: (ReadingPlanPeriod) -> Bool
 
-    init(month: Date, calendarCalculator: CalendarCalculator, calendarCellModel: CalendarCellModel, toastViewModel: ToastViewModel) {
+    init(
+        month: Date,
+        calendarCalculator: CalendarCalculator,
+        calendarCellModel: CalendarCellModel,
+        toastViewModel: ToastViewModel,
+        hasReadingDays: @escaping (ReadingPlanPeriod) -> Bool = { _ in true }
+    ) {
         self.month = month
         self.calendarCalculator = calendarCalculator
         self.calendarCellModel = calendarCellModel
         self.toastViewModel = toastViewModel
+        self.hasReadingDays = hasReadingDays
     }
 
     var body: some View {
@@ -148,8 +156,15 @@ struct CalendarGridView: View {
     /// 셀 탭 이벤트 처리
     /// - Parameter date: 탭한 셀의 날짜
     private func handleCellTap(for date: Date) {
-        calendarCellModel.updateCellSelection(for: date) {
+        switch calendarCellModel.updateCellSelection(for: date, hasReadingDays: hasReadingDays) {
+        case .pastDate:
             toastViewModel.showToast(message: "이미 지난 날짜는 선택할 수 없어요")
+        case .periodWithoutReadingDays:
+            toastViewModel.showToast(message: "읽을 날이 남지 않아 선택할 수 없어요")
+        case .restDaysWithoutReadingDays:
+            toastViewModel.showToast(message: "읽을 날이 없어요. 쉬는 날을 줄여주세요")
+        case nil:
+            break
         }
     }
 }
