@@ -112,8 +112,7 @@ final class CloudKitBookBackupEngine: BookBackupEngine {
     }
 
     private static func isOfflineError(_ error: any Error) -> Bool {
-        let code = (error as? CKError)?.code
-        return code == .networkUnavailable || code == .networkFailure
+        (error as? CKError)?.code == .networkUnavailable
     }
 
     /// 취소는 보내던 요청이 끝나기를 기다려 주지 않으므로 직접 기다린다.
