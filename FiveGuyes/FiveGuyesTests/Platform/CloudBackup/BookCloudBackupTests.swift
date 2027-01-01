@@ -143,6 +143,19 @@ struct BookCloudBackupTests {
         #expect(device.ledgerStore.ledger.deletedIDs.isEmpty)
     }
 
+    @Test("처음 로그인하기 전에 지운 책은 그 계정의 백업에서 지우지 않는다")
+    func deletionBeforeFirstSignIn_isNotSent() async throws {
+        let book = CloudBackupFixture.book()
+        _ = server.save(try CloudBackupFixture.record(for: book, modifiedAt: nil))
+        let device = try BackupTestDevice(server: server, books: [book])
+
+        try await device.repo.deleteBook(by: book.id)
+        await device.sync()
+
+        #expect(server.records[book.id] != nil)
+        #expect(try device.book(book.id) != nil)
+    }
+
     @Test("지우지 못한 책은 서버에서도 지우지 않는다")
     func failedDeletion_isCancelled() async throws {
         let device = try BackupTestDevice(server: server, books: [CloudBackupFixture.book()])

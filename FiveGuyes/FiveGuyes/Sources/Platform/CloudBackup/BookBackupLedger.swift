@@ -220,8 +220,9 @@ struct BookBackupLedger: Codable, Equatable {
     }
 
     /// 지운 표시는 그때의 계정에만 보낸다. 다른 계정에 보내면 그 계정에 백업한 같은 책을 지운다.
+    /// 로그인하기 전에 지운 책은 어느 계정의 것인지 모르므로 보내지 않는다.
     mutating func changeAccount(to accountID: String) {
-        if let previousID = self.accountID, previousID != accountID {
+        if self.accountID != accountID {
             deletedIDs.forEach { entries[$0] = nil }
             deletedIDs = []
         }
