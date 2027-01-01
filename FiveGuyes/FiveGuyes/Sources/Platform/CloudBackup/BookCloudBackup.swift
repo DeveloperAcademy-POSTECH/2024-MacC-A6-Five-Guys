@@ -339,7 +339,11 @@ extension BookCloudBackup: CloudBackupManaging {
         settingsStore.saveCloudBackupEnabled(isEnabled)
         if isEnabled {
             startEngineIfEnabled()
-            Task { await refresh() }
+            Task {
+                // 끄기 전에 시작한 동기화에 합쳐지면 새 엔진이 서버에 묻지 않는다.
+                await fetchTask?.value
+                await refresh()
+            }
         } else {
             engine.stop()
             isStorageFull = false

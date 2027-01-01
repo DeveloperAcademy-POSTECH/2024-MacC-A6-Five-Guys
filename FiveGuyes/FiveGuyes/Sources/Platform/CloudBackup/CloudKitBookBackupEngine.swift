@@ -83,8 +83,7 @@ final class CloudKitBookBackupEngine: BookBackupEngine {
     }
 
     private func syncWithManualEngine() async throws {
-        await replaceEngine(automaticallySync: false)
-        guard let manualEngine = engine else { return }
+        guard let manualEngine = await replaceEngine(automaticallySync: false) else { throw CancellationError() }
 
         let result: Result<Void, any Error>
         do {
@@ -93,22 +92,32 @@ final class CloudKitBookBackupEngine: BookBackupEngine {
         } catch {
             result = .failure(error)
         }
-        // 보내지 못한 책은 이벤트로 알린다.
-        try? await manualEngine.sendChanges()
 
+        // 보내다 충돌하면 다시 보낼 것이 생기므로 한 번 더 보낸다. 보내지 못한 책은 이벤트로 알린다.
+        for _ in 0..<2 where engine === manualEngine && !manualEngine.state.pendingRecordZoneChanges.isEmpty {
+            try? await manualEngine.sendChanges()
+        }
         if engine === manualEngine {
             await replaceEngine(automaticallySync: true)
         }
         try result.get()
     }
 
-    private func replaceEngine(automaticallySync: Bool) async {
-        guard let oldEngine = engine else { return }
+    /// 하던 일을 멈추고 결과까지 받은 뒤 바꾼다. 그사이 백업을 껐으면 바꾸지 않고 nil을 돌려준다.
+    @discardableResult
+    private func replaceEngine(automaticallySync: Bool) async -> CKSyncEngine? {
+        guard let oldEngine = engine else { return nil }
+        await oldEngine.cancelOperations()
+        guard engine === oldEngine else { return nil }
+
         let newEngine = makeEngine(automaticallySync: automaticallySync)
+        // 저장된 상태에는 이미 끝난 변경이 남아 있을 수 있다. 끝난 삭제를 다시 보내지 않도록 지금 목록으로 바꾼다.
+        newEngine.state.remove(pendingDatabaseChanges: newEngine.state.pendingDatabaseChanges)
+        newEngine.state.remove(pendingRecordZoneChanges: newEngine.state.pendingRecordZoneChanges)
         newEngine.state.add(pendingDatabaseChanges: oldEngine.state.pendingDatabaseChanges)
         newEngine.state.add(pendingRecordZoneChanges: oldEngine.state.pendingRecordZoneChanges)
         engine = newEngine
-        await oldEngine.cancelOperations()
+        return newEngine
     }
 
     func isAccountAvailable() async -> Bool {
