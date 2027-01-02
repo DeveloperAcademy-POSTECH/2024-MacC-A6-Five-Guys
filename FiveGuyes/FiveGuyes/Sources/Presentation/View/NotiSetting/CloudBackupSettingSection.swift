@@ -27,7 +27,7 @@ struct CloudBackupSettingSection: View {
 
         switch viewModel.status.problem {
         case .accountUnavailable:
-            return "지금은 백업되지 않아요. iOS 설정에서 iCloud에 로그인하고 한입독서의 iCloud 사용을 켜 주세요"
+            return "iCloud를 쓸 수 없어요. iOS 설정에서 확인해 주세요"
         case .storageFull:
             return "iCloud 저장 공간이 부족해 백업하지 못한 기록이 있어요"
         case nil:
@@ -50,7 +50,7 @@ struct CloudBackupSettingSection: View {
                     .fontStyle(.title2, weight: .semibold)
                     .foregroundStyle(Color.Labels.primaryBlack1)
 
-                Text("독서 기록을 내 iCloud에 저장해요. 끄면 백업을 멈추고, 이미 올린 백업은 남아 있어요")
+                Text("독서 기록을 내 iCloud에 자동으로 저장해요")
                     .fontStyle(.body)
                     .foregroundStyle(Color.Labels.secondaryBlack2)
 

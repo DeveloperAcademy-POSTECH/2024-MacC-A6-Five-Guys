@@ -62,14 +62,17 @@ struct NotiSettingView: View {
                     }
 
                     CloudBackupSettingSection(viewModel: cloudBackupViewModel)
-
-                    PrivacyPolicySection()
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 10)
                 .padding(.bottom, 20)
             }
             .scrollBounceBehavior(.basedOnSize)
+            .safeAreaInset(edge: .bottom, spacing: .zero) {
+                PrivacyPolicySection()
+                    .padding(.bottom, 8)
+                    .background(Color.Fills.white)
+            }
         }
         .navigationTitle("설정")
         .customNavigationBackButton()
