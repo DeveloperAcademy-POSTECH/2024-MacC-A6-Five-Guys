@@ -10,6 +10,8 @@ import Foundation
 struct ReadingLibrarySnapshot {
     let readingBooks: [FGUserBook]
     let completedBooks: [FGUserBook]
+    /// 읽는 책 중 마지막으로 다룬 책
+    var currentBookID: UUID?
 }
 
 protocol ReadingLibraryUsing: Sendable {
@@ -47,10 +49,12 @@ struct ReadingLibraryUseCase: ReadingLibraryUsing {
     func fetchLibrarySnapshot() async throws -> ReadingLibrarySnapshot {
         let readingBooks = try await fetchReadingBooksUseCase.execute()
         let completedBooks = try await fetchCompletedBooksUseCase.execute()
+        let currentBook = try await fetchReadingBooksUseCase.currentBook()
 
         return ReadingLibrarySnapshot(
             readingBooks: readingBooks,
-            completedBooks: completedBooks
+            completedBooks: completedBooks,
+            currentBookID: currentBook?.id
         )
     }
 
@@ -85,6 +89,10 @@ struct FetchReadingBooksUseCase {
 
     func execute() async throws -> [FGUserBook] {
         try await repo.getReadingBooks()
+    }
+
+    func currentBook() async throws -> FGUserBook? {
+        try await repo.currentReadingBook()
     }
 }
 
@@ -168,8 +176,7 @@ struct DeleteBookUseCase {
     func execute(id: UUID) async throws {
         try await repo.deleteBook(by: id)
 
-        let remainingReadingBooks = try await repo.getReadingBooks()
-        if let nextReadingBook = remainingReadingBooks.first {
+        if let nextReadingBook = try await repo.currentReadingBook() {
             await notificationScheduler.setupAllNotifications(nextReadingBook)
         } else {
             await notificationScheduler.clearRequests()

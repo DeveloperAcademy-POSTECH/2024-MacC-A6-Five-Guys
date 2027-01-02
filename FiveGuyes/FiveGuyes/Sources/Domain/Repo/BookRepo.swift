@@ -22,10 +22,18 @@ protocol BookRepo: Sendable {
     // MARK: - Filtering Operations
     func getCompletedBooks() async throws -> [FGUserBook]
     func getReadingBooks() async throws -> [FGUserBook]
+    /// 읽는 책 중 마지막으로 다룬 책. 홈이 처음 보여 주고 독서 알림을 보내는 책이다.
+    func currentReadingBook() async throws -> FGUserBook?
 
     // MARK: - Partial Update Operations
     func updateSettings(bookId: UUID, settings: FGUserSetting) async throws
     func updateCompletionStatus(bookId: UUID, status: FGCompletionStatus) async throws
+}
+
+extension BookRepo {
+    func currentReadingBook() async throws -> FGUserBook? {
+        try await getReadingBooks().first
+    }
 }
 
 enum RepoError: Error {

@@ -15,11 +15,17 @@ final class MainHomeViewModel {
     private(set) var completedBooks: [FGUserBook] = []
     private(set) var isRestoringFromCloud = false
 
+    /// 읽는 책 중 마지막으로 다룬 책. 홈이 처음 보여 주고 독서 알림을 보내는 책이다.
+    var currentBook: FGUserBook? {
+        readingBooks.first { $0.id == currentBookID } ?? readingBooks.first
+    }
+
     /// iCloud에서 받은 변경이 아직 홈에 보이지 않으면 그 변경의 번호, 아니면 nil.
     var pendingLibraryRevision: Int? {
         latestLibraryRevision == loadedLibraryRevision ? nil : latestLibraryRevision
     }
 
+    private var currentBookID: UUID?
     private var latestLibraryRevision = 0
     private var loadedLibraryRevision = 0
 
@@ -70,6 +76,7 @@ final class MainHomeViewModel {
             if marksRevisionLoaded { self.loadedLibraryRevision = libraryRevision }
             self.readingBooks = bookLists.readingBooks
             self.completedBooks = bookLists.completedBooks
+            self.currentBookID = bookLists.currentBookID
         } catch {
             print("홈 목록 조회 중 오류 발생: \(error.localizedDescription)")
         }
@@ -128,8 +135,8 @@ final class MainHomeViewModel {
     }
 
     func setupNotificationsForCurrentBook() async {
-        guard let currentReadingBook = readingBooks.first else { return }
+        guard let currentBook else { return }
 
-        await homeNotificationUseCase.setupNotifications(for: currentReadingBook)
+        await homeNotificationUseCase.setupNotifications(for: currentBook)
     }
 }

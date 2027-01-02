@@ -48,12 +48,14 @@ struct RefreshNotificationsAfterRestoreUseCase {
     let notificationScheduler: any ReadingNotificationScheduling
 
     func execute() async {
-        guard let readingBooks = try? await repo.getReadingBooks() else { return }
-
-        if let readingBook = readingBooks.first {
-            await notificationScheduler.setupAllNotifications(readingBook)
-        } else {
-            await notificationScheduler.clearRequests()
+        do {
+            if let readingBook = try await repo.currentReadingBook() {
+                await notificationScheduler.setupAllNotifications(readingBook)
+            } else {
+                await notificationScheduler.clearRequests()
+            }
+        } catch {
+            // 책을 읽지 못하면 이미 예약한 알림을 그대로 둔다.
         }
     }
 }
