@@ -7,7 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		26EBDEA82CF1C5C900B3A2BC /* FirebaseAnalytics in Frameworks */ = {isa = PBXBuildFile; productRef = 26EBDEA72CF1C5C900B3A2BC /* FirebaseAnalytics */; };
+		26EBDEA82CF1C5C900B3A2BC /* FirebaseAnalyticsWithoutAdIdSupport in Frameworks */ = {isa = PBXBuildFile; productRef = 26EBDEA72CF1C5C900B3A2BC /* FirebaseAnalyticsWithoutAdIdSupport */; };
 		26EBDEAA2CF1C5C900B3A2BC /* FirebaseCrashlytics in Frameworks */ = {isa = PBXBuildFile; productRef = 26EBDEA92CF1C5C900B3A2BC /* FirebaseCrashlytics */; };
 		A22500000000000000000001 /* FGNetwork in Frameworks */ = {isa = PBXBuildFile; productRef = A22500000000000000000003 /* FGNetwork */; };
 /* End PBXBuildFile section */
@@ -66,7 +66,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A22500000000000000000001 /* FGNetwork in Frameworks */,
-				26EBDEA82CF1C5C900B3A2BC /* FirebaseAnalytics in Frameworks */,
+				26EBDEA82CF1C5C900B3A2BC /* FirebaseAnalyticsWithoutAdIdSupport in Frameworks */,
 				26EBDEAA2CF1C5C900B3A2BC /* FirebaseCrashlytics in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -149,7 +149,7 @@
 			name = FiveGuyes;
 			packageProductDependencies = (
 				A22500000000000000000003 /* FGNetwork */,
-				26EBDEA72CF1C5C900B3A2BC /* FirebaseAnalytics */,
+				26EBDEA72CF1C5C900B3A2BC /* FirebaseAnalyticsWithoutAdIdSupport */,
 				26EBDEA92CF1C5C900B3A2BC /* FirebaseCrashlytics */,
 			);
 			productName = FiveGuyes;
@@ -489,7 +489,6 @@
 				INFOPLIST_FILE = FiveGuyes/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "한입독서";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.books";
-				INFOPLIST_KEY_NSUserTrackingUsageDescription = "사용자에게 맞춤 서비스를 제공하기 위해 사용되며, 서비스 이외에 목적으로는 절대 사용되지 않습니다.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -539,7 +538,6 @@
 				INFOPLIST_FILE = FiveGuyes/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "한입독서";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.books";
-				INFOPLIST_KEY_NSUserTrackingUsageDescription = "사용자에게 맞춤 서비스를 제공하기 위해 사용되며, 서비스 이외에 목적으로는 절대 사용되지 않습니다.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -622,10 +620,10 @@
 			package = A22500000000000000000002 /* XCLocalSwiftPackageReference "FGNetwork" */;
 			productName = FGNetwork;
 		};
-		26EBDEA72CF1C5C900B3A2BC /* FirebaseAnalytics */ = {
+		26EBDEA72CF1C5C900B3A2BC /* FirebaseAnalyticsWithoutAdIdSupport */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 26EBDEA62CF1C5C900B3A2BC /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebaseAnalytics;
+			productName = FirebaseAnalyticsWithoutAdIdSupport;
 		};
 		26EBDEA92CF1C5C900B3A2BC /* FirebaseCrashlytics */ = {
 			isa = XCSwiftPackageProductDependency;

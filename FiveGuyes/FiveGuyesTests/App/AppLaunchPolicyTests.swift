@@ -10,8 +10,8 @@ import Testing
 
 @Suite("AppLaunchPolicy 테스트")
 struct AppLaunchPolicyTests {
-    @Test("Release는 테스트 여부, plist 유무, 확인 모드에 상관없이 Firebase를 초기화하고 수집 설정은 건드리지 않고 ATT를 요청한다")
-    func decide_release_alwaysConfiguresAndRequestsTracking() {
+    @Test("Release는 테스트 여부, plist 유무, 확인 모드에 상관없이 Firebase를 초기화하고 수집 설정은 건드리지 않는다")
+    func decide_release_alwaysConfigures() {
         let flags = [false, true]
 
         for isRunningTests in flags {
@@ -26,14 +26,14 @@ struct AppLaunchPolicyTests {
 
                     let decision = AppLaunchPolicy.decide(environment)
 
-                    #expect(decision == .init(shouldConfigureFirebase: true, analyticsCollectionOverride: nil, shouldRequestTracking: true))
+                    #expect(decision == .init(shouldConfigureFirebase: true, analyticsCollectionOverride: nil))
                 }
             }
         }
     }
 
     @Test(
-        "Debug 테스트 실행 중에는 plist 유무와 확인 모드에 상관없이 Firebase 초기화, 수집 설정, ATT 요청을 모두 건너뛴다",
+        "Debug 테스트 실행 중에는 plist 유무와 확인 모드에 상관없이 Firebase 초기화와 수집 설정을 모두 건너뛴다",
         arguments: [false, true], [false, true]
     )
     func decide_debugWhileTesting_skipsEverything(hasFirebaseConfig: Bool, isAnalyticsDebugRequested: Bool) {
@@ -46,11 +46,11 @@ struct AppLaunchPolicyTests {
 
         let decision = AppLaunchPolicy.decide(environment)
 
-        #expect(decision == .init(shouldConfigureFirebase: false, analyticsCollectionOverride: nil, shouldRequestTracking: false))
+        #expect(decision == .init(shouldConfigureFirebase: false, analyticsCollectionOverride: nil))
     }
 
-    @Test("Debug 일반 실행에서 plist가 없으면 확인 모드와 상관없이 Firebase 초기화와 수집 설정만 건너뛰고 ATT는 요청한다", arguments: [false, true])
-    func decide_debugWithoutPlist_skipsFirebaseButRequestsTracking(isAnalyticsDebugRequested: Bool) {
+    @Test("Debug 일반 실행에서 plist가 없으면 확인 모드와 상관없이 Firebase 초기화와 수집 설정을 건너뛴다", arguments: [false, true])
+    func decide_debugWithoutPlist_skipsFirebase(isAnalyticsDebugRequested: Bool) {
         let environment = AppLaunchPolicy.Environment(
             isDebugBuild: true,
             isRunningTests: false,
@@ -60,7 +60,7 @@ struct AppLaunchPolicyTests {
 
         let decision = AppLaunchPolicy.decide(environment)
 
-        #expect(decision == .init(shouldConfigureFirebase: false, analyticsCollectionOverride: nil, shouldRequestTracking: true))
+        #expect(decision == .init(shouldConfigureFirebase: false, analyticsCollectionOverride: nil))
     }
 
     @Test("Debug 일반 실행에서 plist가 있고 확인 모드를 켜면 Firebase를 초기화하고 수집을 켠다")
@@ -74,7 +74,7 @@ struct AppLaunchPolicyTests {
 
         let decision = AppLaunchPolicy.decide(environment)
 
-        #expect(decision == .init(shouldConfigureFirebase: true, analyticsCollectionOverride: true, shouldRequestTracking: true))
+        #expect(decision == .init(shouldConfigureFirebase: true, analyticsCollectionOverride: true))
     }
 
     @Test("Debug 일반 실행에서 plist가 있고 확인 모드를 끄면 Firebase를 초기화하고 수집을 명시적으로 끈다")
@@ -88,6 +88,6 @@ struct AppLaunchPolicyTests {
 
         let decision = AppLaunchPolicy.decide(environment)
 
-        #expect(decision == .init(shouldConfigureFirebase: true, analyticsCollectionOverride: false, shouldRequestTracking: true))
+        #expect(decision == .init(shouldConfigureFirebase: true, analyticsCollectionOverride: false))
     }
 }
