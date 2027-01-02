@@ -38,7 +38,8 @@ final class AppDependencies {
         let latestReadingDayStore = UserDefaultsLatestReadingDayStore()
         latestReadingDayStore.seedOnce(from: try swiftDataRepo.allBooks())
         let cloudBackup = cloudBackupEngine.map { Self.makeCloudBackup(engine: $0, repo: swiftDataRepo) }
-        let repo: any BookRepo = cloudBackup.map { BackupTrackingBookRepo(base: swiftDataRepo, tracker: $0) } ?? swiftDataRepo
+        let storedRepo: any BookRepo = cloudBackup.map { BackupTrackingBookRepo(base: swiftDataRepo, tracker: $0) } ?? swiftDataRepo
+        let repo = OrderedBookRepo(base: storedRepo, orderStore: UserDefaultsReadingBookOrderStore())
 
         let analyticsLogger = FirebaseAnalyticsEventLogger()
         let readingDateProvider = DefaultReadingDateProvider(latestDayStore: latestReadingDayStore, analyticsLogger: analyticsLogger)

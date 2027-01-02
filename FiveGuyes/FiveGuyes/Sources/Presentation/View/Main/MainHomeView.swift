@@ -29,6 +29,8 @@ struct MainHomeView: View {
 
     @State private var activeBookID: UUID?
     @State private var selectedBookIndex: Int?
+    /// 홈이 마지막으로 맞춰 보여 준 현재 책. 그대로면 사용자가 넘겨 보던 책에 머문다.
+    @State private var focusedCurrentBook: FGUserBook?
 
     init(viewModel: MainHomeViewModel) {
         _viewModel = State(initialValue: viewModel)
@@ -71,7 +73,7 @@ struct MainHomeView: View {
                 HStack {
                     Spacer()
                     notiButton {
-                        navigationCoordinator.push(.notiSetting(book: readingBooks.first))
+                        navigationCoordinator.push(.notiSetting(book: viewModel.currentBook))
                     }
                 }
                 .padding(.bottom, 12)
@@ -159,6 +161,12 @@ struct MainHomeView: View {
                 selectedBookIndex = nil
             }
         }
+        // 새 책이 앞에 들어오면 보던 책의 번호가 바뀐다.
+        .onChange(of: readingBooks.map(\.id)) {
+            if let index = readingBooks.firstIndex(where: { $0.id == activeBookID }) {
+                selectedBookIndex = index
+            }
+        }
         .onAppear {
             calculateTopSafeAreaInset()
             isHomeVisible = true
@@ -193,6 +201,8 @@ struct MainHomeView: View {
             await navigationCoordinator.waitForStepPopExitAction()
             await viewModel.refreshAfterCloudChange()
             restoreBookSelection()
+            // 변경 전 목록으로 알림을 맞추던 작업이 늦게 끝났을 수 있다.
+            await viewModel.setupNotificationsForCurrentBook()
         }
     }
 
@@ -373,9 +383,13 @@ struct MainHomeView: View {
 
         if readingBooks.isEmpty {
             selectedBookIndex = nil
-        } else if index >= readingBooks.count {
-            selectedBookIndex = readingBooks.count - 1
+        } else {
+            // 지운 책의 id가 남으면 다음에 홈을 맞출 때 보던 책을 잃는다.
+            let nextIndex = min(index, readingBooks.count - 1)
+            selectedBookIndex = nextIndex
+            activeBookID = readingBooks[nextIndex].id
         }
+        focusedCurrentBook = viewModel.currentBook
     }
 
     private func trackScreen() {
@@ -435,17 +449,31 @@ struct MainHomeView: View {
         await pushUnfinishReading(for: overdueBooks, exitCount: exitCount)
     }
 
-    /// 목록이 바뀌어도 보고 있던 책을 계속 보여 준다. 그 책이 없어졌으면 첫 책을 보여 준다.
+    /// 목록이 바뀌어도 보고 있던 책을 계속 보여 준다. 그 책이 없어졌으면 현재 책을 보여 준다.
     private func restoreBookSelection() {
         if let index = readingBooks.firstIndex(where: { $0.id == activeBookID }) {
             selectedBookIndex = index
         } else {
             initializeActiveBookID()
         }
+        focusedCurrentBook = viewModel.currentBook
     }
 
     private func initializeActiveBookID() {
-        activeBookID = readingBooks.first?.id
+        activeBookID = viewModel.currentBook?.id
+    }
+
+    /// 기록하거나 등록해 현재 책이 바뀌었으면 그 책을 보여 주고, 아니면 보던 책에 머문다.
+    /// 다른 책을 보다가 목표일이 지난 현재 책의 기간을 연장할 수 있어 계획이 바뀐 것도 본다.
+    private func focusCurrentBookIfChanged() {
+        let currentBook = viewModel.currentBook
+        if currentBook?.id == focusedCurrentBook?.id,
+           currentBook?.userSettings == focusedCurrentBook?.userSettings {
+            restoreBookSelection()
+        } else {
+            initializeActiveBookID()
+            focusedCurrentBook = currentBook
+        }
     }
 
     @MainActor
@@ -459,7 +487,7 @@ struct MainHomeView: View {
         guard exitCount == navigationCoordinator.stepPopExitCount else { return }
 
         trackScreen()
-        initializeActiveBookID()
+        focusCurrentBookIfChanged()
         await viewModel.setupNotificationsForCurrentBook()
     }
 }
