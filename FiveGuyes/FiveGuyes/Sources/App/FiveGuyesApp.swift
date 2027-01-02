@@ -5,8 +5,6 @@
 //  Created by zaehorang on 10/3/24.
 //
 
-import AdSupport
-import AppTrackingTransparency
 import SwiftData
 import SwiftUI
 
@@ -81,12 +79,6 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         if let isCollectionEnabled = decision.analyticsCollectionOverride {
             Analytics.setAnalyticsCollectionEnabled(isCollectionEnabled)
         }
-
-        if decision.shouldRequestTracking {
-            Task {
-                await requestTrackingAuthorization()
-            }
-        }
         return true
     }
 
@@ -107,18 +99,5 @@ class AppDelegate: NSObject, UIApplicationDelegate {
             isAnalyticsDebugRequested: false
         )
         #endif
-    }
-
-    /// 비동기 추적 권한 요청 함수
-    private func requestTrackingAuthorization() async {
-        do {
-            try await Task.sleep(nanoseconds: 500_000_000) // 0.5초 = 500,000,000 나노초
-        } catch {
-            print(error)
-        }
-
-        if ATTrackingManager.trackingAuthorizationStatus == .notDetermined {
-            await ATTrackingManager.requestTrackingAuthorization()
-        }
     }
 }

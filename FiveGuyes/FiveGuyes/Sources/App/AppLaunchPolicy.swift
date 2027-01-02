@@ -5,7 +5,7 @@
 //  Created by zaehorang on 2026-10-04.
 //
 
-/// 앱 시작 시 Firebase 초기화와 ATT 요청 여부를 정하는 순수 판단 로직.
+/// 앱 시작 시 Firebase 초기화와 GA 수집 설정을 정하는 순수 판단 로직.
 /// Firebase나 UIKit에 의존하지 않으므로 테스트에서 그대로 사용할 수 있다.
 struct AppLaunchPolicy {
     struct Environment {
@@ -23,30 +23,28 @@ struct AppLaunchPolicy {
         let shouldConfigureFirebase: Bool
         /// nil이면 수집 설정을 건드리지 않는다.
         let analyticsCollectionOverride: Bool?
-        let shouldRequestTracking: Bool
     }
 
     static func decide(_ environment: Environment) -> Decision {
         // Release에서는 테스트 여부를 보지 않고 항상 기존 동작을 유지한다.
         guard environment.isDebugBuild else {
-            return Decision(shouldConfigureFirebase: true, analyticsCollectionOverride: nil, shouldRequestTracking: true)
+            return Decision(shouldConfigureFirebase: true, analyticsCollectionOverride: nil)
         }
 
-        // 테스트 호스트 실행 중에는 Firebase와 시스템 팝업(ATT)을 건드리지 않는다.
+        // 테스트 호스트 실행 중에는 Firebase를 건드리지 않는다.
         if environment.isRunningTests {
-            return Decision(shouldConfigureFirebase: false, analyticsCollectionOverride: nil, shouldRequestTracking: false)
+            return Decision(shouldConfigureFirebase: false, analyticsCollectionOverride: nil)
         }
 
         // plist가 없으면 `FirebaseApp.configure()`가 크래시하므로 초기화를 건너뛴다. 초기화하지 않았으니 수집 설정도 건드리지 않는다.
         guard environment.hasFirebaseConfig else {
-            return Decision(shouldConfigureFirebase: false, analyticsCollectionOverride: nil, shouldRequestTracking: true)
+            return Decision(shouldConfigureFirebase: false, analyticsCollectionOverride: nil)
         }
 
         // Debug 수집은 GA 확인 모드일 때만 켠다. 설정값이 실행 간에 유지되므로 끄는 쪽도 매번 명시한다.
         return Decision(
             shouldConfigureFirebase: true,
-            analyticsCollectionOverride: environment.isAnalyticsDebugRequested,
-            shouldRequestTracking: true
+            analyticsCollectionOverride: environment.isAnalyticsDebugRequested
         )
     }
 }
