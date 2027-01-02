@@ -27,7 +27,7 @@ struct CloudBackupSettingSection: View {
 
         switch viewModel.status.problem {
         case .accountUnavailable:
-            return "백업이 멈췄어요. iOS 설정에서 iCloud를 확인해 주세요"
+            return "iCloud를 쓸 수 없어요. iOS 설정에서 확인해 주세요"
         case .storageFull:
             return "iCloud 저장 공간이 부족해 백업하지 못한 기록이 있어요"
         case nil:
