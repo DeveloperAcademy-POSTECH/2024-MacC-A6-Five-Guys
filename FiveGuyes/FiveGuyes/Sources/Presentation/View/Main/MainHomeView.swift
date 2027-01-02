@@ -201,6 +201,8 @@ struct MainHomeView: View {
             await navigationCoordinator.waitForStepPopExitAction()
             await viewModel.refreshAfterCloudChange()
             restoreBookSelection()
+            // 변경 전 목록으로 알림을 맞추던 작업이 늦게 끝났을 수 있다.
+            await viewModel.setupNotificationsForCurrentBook()
         }
     }
 
@@ -381,8 +383,11 @@ struct MainHomeView: View {
 
         if readingBooks.isEmpty {
             selectedBookIndex = nil
-        } else if index >= readingBooks.count {
-            selectedBookIndex = readingBooks.count - 1
+        } else {
+            // 지운 책의 id가 남으면 다음에 홈을 맞출 때 보던 책을 잃는다.
+            let nextIndex = min(index, readingBooks.count - 1)
+            selectedBookIndex = nextIndex
+            activeBookID = readingBooks[nextIndex].id
         }
         focusedCurrentBook = viewModel.currentBook
     }
