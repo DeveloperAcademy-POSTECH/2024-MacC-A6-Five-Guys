@@ -40,11 +40,6 @@ struct CloudBackupSettingSection: View {
         // 구역이 비어 있어도 상태를 계속 받도록 항상 VStack을 둔다.
         VStack(alignment: .leading, spacing: .zero) {
             if viewModel.status.isSupported {
-                Rectangle()
-                    .frame(height: 1)
-                    .foregroundStyle(Color.Separators.gray)
-                    .padding(.vertical, 16)
-
                 Toggle("iCloud 백업", isOn: isEnabledBinding)
                     .toggleStyle(.switch)
                     .fontStyle(.title2, weight: .semibold)
@@ -60,6 +55,11 @@ struct CloudBackupSettingSection: View {
                         .foregroundStyle(Color.Colors.green2)
                         .padding(.top, 8)
                 }
+
+                Rectangle()
+                    .frame(height: 1)
+                    .foregroundStyle(Color.Separators.gray)
+                    .padding(.vertical, 16)
             }
         }
         .task {

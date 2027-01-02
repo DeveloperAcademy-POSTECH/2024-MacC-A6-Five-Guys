@@ -49,6 +49,9 @@ struct NotiSettingView: View {
                         notificationDisabledView
                     }
 
+                    // 시간 선택기를 펼쳐도 밀려나지 않도록 알림 설정보다 위에 둔다.
+                    CloudBackupSettingSection(viewModel: cloudBackupViewModel)
+
                     toggleSection
 
                     dividerLine
@@ -60,8 +63,6 @@ struct NotiSettingView: View {
                     if viewModel.isReminderTimePickerVisible {
                         timePicker
                     }
-
-                    CloudBackupSettingSection(viewModel: cloudBackupViewModel)
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 10)
