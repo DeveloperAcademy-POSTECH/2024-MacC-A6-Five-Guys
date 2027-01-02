@@ -23,7 +23,8 @@ protocol BookRepo: Sendable {
     func getCompletedBooks() async throws -> [FGUserBook]
     func getReadingBooks() async throws -> [FGUserBook]
     /// 읽는 책 중 마지막으로 다룬 책. 홈이 처음 보여 주고 독서 알림을 보내는 책이다.
-    func currentReadingBook() async throws -> FGUserBook?
+    /// 목록과 따로 읽으면 그 사이 받은 iCloud 변경으로 어긋날 수 있어, 이미 읽은 목록에서 고른다.
+    func currentReadingBook(in readingBooks: [FGUserBook]) -> FGUserBook?
 
     // MARK: - Partial Update Operations
     func updateSettings(bookId: UUID, settings: FGUserSetting) async throws
@@ -31,8 +32,12 @@ protocol BookRepo: Sendable {
 }
 
 extension BookRepo {
+    func currentReadingBook(in readingBooks: [FGUserBook]) -> FGUserBook? {
+        readingBooks.first
+    }
+
     func currentReadingBook() async throws -> FGUserBook? {
-        try await getReadingBooks().first
+        currentReadingBook(in: try await getReadingBooks())
     }
 }
 

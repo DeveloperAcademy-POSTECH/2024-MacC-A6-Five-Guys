@@ -45,14 +45,13 @@ final class OrderedBookRepo: BookRepo {
         return order.compactMap { id in books.first { $0.id == id } }
     }
 
-    /// 마지막으로 다룬 책을 모르면 마지막 독서일이 가장 늦은 책, 같으면 앞에 있는 책이다.
-    func currentReadingBook() async throws -> FGUserBook? {
-        let books = try await getReadingBooks()
+    /// 마지막으로 다룬 책을 모르면 마지막으로 기록한 책, 기록이 없으면 앞에 있는 책이다.
+    func currentReadingBook(in readingBooks: [FGUserBook]) -> FGUserBook? {
         for id in orderStore.recentBookIDs() {
-            if let book = books.first(where: { $0.id == id }) { return book }
+            if let book = readingBooks.first(where: { $0.id == id }) { return book }
         }
-        let latestReadDate = books.compactMap(\.readingProgress.lastReadDate).max()
-        return books.first { $0.readingProgress.lastReadDate == latestReadDate }
+        let latestReadDate = readingBooks.compactMap(\.readingProgress.lastReadDate).max()
+        return readingBooks.first { $0.readingProgress.lastReadDate == latestReadDate }
     }
 
     func addBook(_ book: FGUserBook) async throws {

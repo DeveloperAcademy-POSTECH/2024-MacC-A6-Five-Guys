@@ -49,7 +49,7 @@ struct ReadingLibraryUseCase: ReadingLibraryUsing {
     func fetchLibrarySnapshot() async throws -> ReadingLibrarySnapshot {
         let readingBooks = try await fetchReadingBooksUseCase.execute()
         let completedBooks = try await fetchCompletedBooksUseCase.execute()
-        let currentBook = try await fetchReadingBooksUseCase.currentBook()
+        let currentBook = await fetchReadingBooksUseCase.currentBook(in: readingBooks)
 
         return ReadingLibrarySnapshot(
             readingBooks: readingBooks,
@@ -91,8 +91,8 @@ struct FetchReadingBooksUseCase {
         try await repo.getReadingBooks()
     }
 
-    func currentBook() async throws -> FGUserBook? {
-        try await repo.currentReadingBook()
+    func currentBook(in readingBooks: [FGUserBook]) async -> FGUserBook? {
+        await repo.currentReadingBook(in: readingBooks)
     }
 }
 

@@ -30,7 +30,7 @@ struct MainHomeView: View {
     @State private var activeBookID: UUID?
     @State private var selectedBookIndex: Int?
     /// 홈이 마지막으로 맞춰 보여 준 현재 책. 그대로면 사용자가 넘겨 보던 책에 머문다.
-    @State private var focusedCurrentBookID: UUID?
+    @State private var focusedCurrentBook: FGUserBook?
 
     init(viewModel: MainHomeViewModel) {
         _viewModel = State(initialValue: viewModel)
@@ -384,7 +384,7 @@ struct MainHomeView: View {
         } else if index >= readingBooks.count {
             selectedBookIndex = readingBooks.count - 1
         }
-        focusedCurrentBookID = viewModel.currentBook?.id
+        focusedCurrentBook = viewModel.currentBook
     }
 
     private func trackScreen() {
@@ -451,6 +451,7 @@ struct MainHomeView: View {
         } else {
             initializeActiveBookID()
         }
+        focusedCurrentBook = viewModel.currentBook
     }
 
     private func initializeActiveBookID() {
@@ -458,14 +459,16 @@ struct MainHomeView: View {
     }
 
     /// 기록하거나 등록해 현재 책이 바뀌었으면 그 책을 보여 주고, 아니면 보던 책에 머문다.
+    /// 다른 책을 보다가 목표일이 지난 현재 책의 기간을 연장할 수 있어 계획이 바뀐 것도 본다.
     private func focusCurrentBookIfChanged() {
-        let currentBookID = viewModel.currentBook?.id
-        if currentBookID == focusedCurrentBookID {
+        let currentBook = viewModel.currentBook
+        if currentBook?.id == focusedCurrentBook?.id,
+           currentBook?.userSettings == focusedCurrentBook?.userSettings {
             restoreBookSelection()
         } else {
             initializeActiveBookID()
+            focusedCurrentBook = currentBook
         }
-        focusedCurrentBookID = currentBookID
     }
 
     @MainActor

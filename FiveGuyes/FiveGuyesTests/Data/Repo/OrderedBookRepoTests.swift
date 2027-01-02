@@ -70,6 +70,17 @@ struct OrderedBookRepoTests {
         #expect(try await repo.currentReadingBook()?.id == added.id)
     }
 
+    @Test("현재 책은 넘긴 목록 안에서만 고른다")
+    func currentBookIsChosenFromGivenBooks() async throws {
+        let repo = makeRepo()
+        let first = makeBook()
+        let second = makeBook()
+        try await repo.addBook(first)
+        try await repo.addBook(second)
+
+        #expect(repo.currentReadingBook(in: [first])?.id == first.id)
+    }
+
     @Test("앱이 목표를 다시 나눈 저장은 현재 책을 바꾸지 않는다")
     func automaticRescheduleKeepsCurrentBook() async throws {
         let repo = makeRepo()
@@ -83,14 +94,14 @@ struct OrderedBookRepoTests {
         #expect(try await repo.currentReadingBook()?.id == second.id)
     }
 
-    @Test("다룬 책을 모르면 마지막 독서일이 가장 늦은 책, 같으면 앞에 있는 책이 현재 책이다")
+    @Test("다룬 책을 모르면 같은 날이라도 마지막으로 기록한 책, 기록이 없으면 앞에 있는 책이 현재 책이다")
     func unknownCurrentBookFallsBackToLastReadDate() async throws {
         let repo = makeRepo()
         let unread = makeBook(startDate: day.addingTimeInterval(864_000))
         let front = makeBook(startDate: day.addingTimeInterval(86_400), lastReadDate: day)
-        let back = makeBook(startDate: day, lastReadDate: day)
-        base.setBooks([back, unread, front])
-        #expect(try await repo.currentReadingBook()?.id == front.id)
+        let back = makeBook(startDate: day, lastReadDate: day.addingTimeInterval(3_600))
+        base.setBooks([front, unread, back])
+        #expect(try await repo.currentReadingBook()?.id == back.id)
 
         base.setBooks([unread])
         #expect(try await repo.currentReadingBook()?.id == unread.id)
